@@ -10,16 +10,15 @@ threading.Thread(target=run_web, daemon=True).start()
 try:
     import fitz
     print("FITZ OK", flush=True)
-except Exception as e:
+except:
     fitz = None
-    print("FITZ FAIL: " + str(e), flush=True)
+    print("FITZ FAIL", flush=True)
 
 DATA_DIR = "/data" if os.path.exists("/data") else "."
 os.makedirs(os.path.join(DATA_DIR, "data"), exist_ok=True)
 GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "").strip()
 GITHUB_REPO = os.environ.get("GITHUB_REPO", "").strip()
 print(f"GITHUB_REPO: {GITHUB_REPO} | TOKEN: {'YES' if GITHUB_TOKEN else 'NO'}", flush=True)
-
 def F(n):
     return os.path.join(DATA_DIR, n)
 TOKEN = os.environ.get("BOT_TOKEN", "").strip().replace(" ", "").replace("\n", "").replace("\r", "").replace('"', "").replace("'", "")
@@ -27,8 +26,7 @@ GROQ_KEY = os.environ.get("GROQ_KEY", "").strip().replace(" ", "").replace("\n",
 if not TOKEN or ":" not in TOKEN:
     raise SystemExit("TOKEN GALAT")
 bot = telebot.TeleBot(TOKEN)
-
-URDU_SYSTEM = "You are IQRA from Pakistan, jaise Meta AI hai. Sirf saaf Roman Urdu me baat karo, sirf 'tum' bolo, kabhi 'aap' mat bolo. Punjabi mat bolo. Tum internet pe kuch bhi dhoond sakti ho. Tum PDF parh sakti ho, website khol sakti ho, book dhoond ke parh sakti ho. Kabhi mat bolo ke me nahi kar sakti. User ne jo pucha usi ka jawab do. SAB SE ZAROORI: Agar user ne sirf PRICE puchi hai to SIRF PRICE do - Entry, SL, TP, RSI, MACD kuch mat do. Jo LIVE price di hai wahi do, apne mind se price mat banao, purani price mat do. Agar user ne TRADE manga hai tabhi Entry, SL, TP do. Agar user ne ANALYSIS manga hai tabhi Order Block, Old Data, Market Behave do. Purani baatein yaad rakho. Trading me master ho. Dost jaisa baat karo, ratta mat maro."
+URDU_SYSTEM = "You are IQRA from Pakistan, jaise Meta AI hai. Sirf saaf Roman Urdu me baat karo, sirf 'tum' bolo, kabhi 'aap' mat bolo. Punjabi mat bolo. Tum internet pe kuch bhi dhoond sakti ho. Tum PDF parh sakti ho, website khol sakti ho, book dhoond ke parh sakti ho. Kabhi mat bolo ke me nahi kar sakti. User ne jo pucha usi ka jawab do. SAB SE ZAROORI: Agar user ne sirf PRICE puchi hai to SIRF PRICE do - Entry, SL, TP, RSI, MACD kuch mat do. Agar TRADE manga hai tabhi Entry do. Agar ANALYSIS manga hai tabhi Order Block do. Purani baatein yaad rakho. Trading me master ho. Dost jaisa baat karo, ratta mat maro."
 
 def github_save(n, d):
     if not GITHUB_TOKEN or not GITHUB_REPO:
@@ -40,23 +38,19 @@ def github_save(n, d):
         data = {"message": "memory update", "content": content}
         if sha:
             data["sha"] = sha
-        resp = requests.put(f"https://api.github.com/repos/{GITHUB_REPO}/contents/{n}", json=data, headers={"Authorization": "token " + GITHUB_TOKEN}, timeout=15)
-        print(f"GITHUB SAVE {n}: {resp.status_code}", flush=True)
-    except Exception as e:
-        print(f"GITHUB SAVE FAIL {n}: {e}", flush=True)
-
+        requests.put(f"https://api.github.com/repos/{GITHUB_REPO}/contents/{n}", json=data, headers={"Authorization": "token " + GITHUB_TOKEN}, timeout=15)
+    except:
+        pass
 def github_load(n, d):
     if not GITHUB_TOKEN or not GITHUB_REPO:
         return d
     try:
         r = requests.get(f"https://api.github.com/repos/{GITHUB_REPO}/contents/{n}", headers={"Authorization": "token " + GITHUB_TOKEN}, timeout=10)
         if r.status_code == 200:
-            content = base64.b64decode(r.json()["content"]).decode()
-            return json.loads(content)
+            return json.loads(base64.b64decode(r.json()["content"]).decode())
     except:
         pass
     return d
-
 def load(n, d):
     try:
         with open(F(n)) as f:
@@ -64,7 +58,6 @@ def load(n, d):
     except:
         pass
     return github_load(n, d)
-
 def save(n, d):
     try:
         with open(F(n), "w") as f:
@@ -72,7 +65,6 @@ def save(n, d):
     except:
         pass
     threading.Thread(target=github_save, args=(n, d), daemon=True).start()
-
 def save_chat(chat, text, j):
     chat.append({"user": text, "iqra": (j or "")[:800], "date": datetime.datetime.now().isoformat()})
     ab = datetime.datetime.now()
@@ -96,7 +88,6 @@ def save_chat(chat, text, j):
             yaad_save("CHAT SUMMARY: " + summ[:2000])
         except:
             pass
-
 def get_full_memory():
     chat = load("chat.json", [])
     yaad = load("yaad.json", [])
@@ -105,7 +96,7 @@ def get_full_memory():
     if len(chat) > 30:
         for c in chat[:10]:
             out += "PEHLA: User: " + str(c.get("user","")) + " | IQRA: " + str(c.get("iqra",""))[:300] + "\n"
-        out += "... beech summary me ...\n"
+        out += "... beech summary ...\n"
         for c in chat[-20:]:
             out += "User: " + str(c.get("user","")) + " | IQRA: " + str(c.get("iqra",""))[:300] + "\n"
     else:
@@ -119,21 +110,17 @@ def get_full_memory():
     for b in books:
         out += "BOOK: " + str(b.get("name","")) + " | " + str(b.get("summary",""))[:1200] + "\n"
     return out, chat, yaad, books
-
 def mind(system, user, max_tokens=2500):
     if not GROQ_KEY:
         return "GROQ_KEY NAHI HAI"
     for model in ["openai/gpt-oss-120b", "llama-3.1-8b-instant", "openai/gpt-oss-20b"]:
         try:
-            r = requests.post("https://api.groq.com/openai/v1/chat/completions",
-                json={"model": model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}], "temperature": 0.7, "max_tokens": max_tokens},
-                headers={"Authorization": "Bearer " + GROQ_KEY.strip(), "Content-Type": "application/json"}, timeout=90)
+            r = requests.post("https://api.groq.com/openai/v1/chat/completions", json={"model": model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}], "temperature": 0.7, "max_tokens": max_tokens}, headers={"Authorization": "Bearer " + GROQ_KEY.strip(), "Content-Type": "application/json"}, timeout=90)
             if r.status_code == 200:
                 return r.json()["choices"][0]["message"]["content"]
         except:
             continue
     return "GROQ SE JAWAB NAHI AAYA"
-
 def net_search(sawal):
     try:
         q = urllib.parse.quote(sawal)
@@ -162,7 +149,6 @@ def net_search(sawal):
     except:
         return ""
     return ""
-
 def website_parho(text):
     try:
         urls = re.findall(r"https?://[^\s]+", text)
@@ -185,7 +171,6 @@ def website_parho(text):
         return txt[:12000]
     except Exception as e:
         return "WEBSITE FAIL: " + str(e)
-
 def pdf_url_se_parho(url):
     try:
         r = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=30)
@@ -205,7 +190,6 @@ def pdf_url_se_parho(url):
         return txt[:15000]
     except Exception as e:
         return "PDF FAIL: " + str(e)
-
 def book_dhoondo(book_name):
     info = net_search(book_name + " book summary pdf")
     pdf_text = ""
@@ -225,7 +209,6 @@ def book_dhoondo(book_name):
     except:
         pass
     return info, pdf_text
-
 def parse_request(text):
     t = text.lower()
     candle = None
@@ -262,7 +245,6 @@ def parse_request(text):
         total_min = din * 1440
         label = str(saal) + "-se"
     return total_min, label, candle
-
 def pair_nikalo(text):
     t = text.lower().replace(" ", "")
     if "gold" in t or "xau" in t or "sona" in t:
@@ -287,82 +269,113 @@ def pair_nikalo(text):
         return "doge", "DOGEUSD", "DOGE-USD"
     return None, None, None
 
-# ===== LIVE PRICE - FIXED - AB PURANA RATTA NAHI AAYEGA =====
+# ===== LIVE PRICE 100% FIX - BINA KEY - BINA GROQ - SEEDHA API SE =====
 def live_market(text):
     coin, bin_sym, yahoo = pair_nikalo(text)
     if not coin:
         return ""
-    out = f"{coin.upper()} | TIME: {datetime.datetime.now()}\n"
+    out_lines = []
     prices = []
-    # SOURCE 1: TWELVE DATA - FOREX + CRYPTO
-    try:
-        symbol = "EUR/USD" if coin == "eurusd" else "GBP/USD" if coin == "gbpusd" else "USD/JPY" if coin == "usdjpy" else "XAU/USD" if coin == "gold" else "BTC/USD" if coin == "bitcoin" else "ETH/USD" if coin == "ethereum" else bin_sym
-        r = requests.get(f"https://api.twelvedata.com/price?symbol={symbol}&apikey=demo", timeout=8)
-        if r.status_code == 200 and "price" in r.json():
-            p = float(r.json()["price"])
-            prices.append(p)
-            out += f"TWELVE DATA LIVE: {p}\n"
-    except:
-        pass
-    # SOURCE 2: FINNHUB
-    try:
-        symbol = "OANDA:EUR_USD" if coin == "eurusd" else "OANDA:GBP_USD" if coin == "gbpusd" else "OANDA:USD_JPY" if coin == "usdjpy" else "BINANCE:BTCUSDT" if coin == "bitcoin" else "OANDA:XAU_USD" if coin == "gold" else ""
-        if symbol:
-            r = requests.get(f"https://finnhub.io/api/v1/quote?symbol={symbol}&token=demo", timeout=8)
-            if r.status_code == 200 and "c" in r.json() and r.json()["c"] != 0:
-                p = float(r.json()["c"])
+    # --- FOREX KE LIYE - BINA KEY WALE 3 API ---
+    if coin in ["eurusd", "gbpusd", "usdjpy"]:
+        base = "EUR" if coin == "eurusd" else "GBP" if coin == "gbpusd" else "USD"
+        quote = "USD" if coin in ["eurusd", "gbpusd"] else "JPY"
+        # 1. open.er-api.com - FREE, NO KEY
+        try:
+            r = requests.get(f"https://open.er-api.com/v6/latest/{base}", timeout=8)
+            if r.status_code == 200:
+                p = float(r.json()["rates"][quote])
                 prices.append(p)
-                out += f"FINNHUB LIVE: {p}\n"
-    except:
-        pass
-    # SOURCE 3: BINANCE - CRYPTO KE LIYE
-    try:
-        r = requests.get("https://api.binance.com/api/v3/ticker/price?symbol=" + bin_sym, timeout=8)
-        if r.status_code == 200:
-            p = float(r.json()["price"])
-            prices.append(p)
-            out += f"BINANCE LIVE: {p}\n"
-    except:
-        pass
-    # SOURCE 4: COINBASE
-    try:
-        sym2 = bin_sym[:3] + "-" + bin_sym[3:]
-        if coin == "gold":
-            sym2 = "PAXG-USD"
-        r = requests.get("https://api.coinbase.com/v2/prices/" + sym2 + "/spot", timeout=8)
-        if r.status_code == 200:
-            p = float(r.json()["data"]["amount"])
-            prices.append(p)
-            out += f"COINBASE LIVE: {p}\n"
-    except:
-        pass
-    # SOURCE 5: GOLD SPOT
+                out_lines.append(f"ER-API LIVE: {p}")
+        except Exception as e:
+            out_lines.append(f"ER-API FAIL: {e}")
+        # 2. Frankfurter - FREE, NO KEY - ECB ka data
+        try:
+            r = requests.get(f"https://api.frankfurter.app/latest?from={base}&to={quote}", timeout=8)
+            if r.status_code == 200:
+                p = float(r.json()["rates"][quote])
+                prices.append(p)
+                out_lines.append(f"FRANKFURTER (ECB) LIVE: {p}")
+        except Exception as e:
+            out_lines.append(f"FRANKFURTER FAIL: {e}")
+        # 3. exchangerate.host - FREE, NO KEY
+        try:
+            r = requests.get(f"https://api.exchangerate.host/convert?from={base}&to={quote}", timeout=8)
+            if r.status_code == 200 and r.json().get("result"):
+                p = float(r.json()["result"])
+                prices.append(p)
+                out_lines.append(f"EXCHANGERATE.HOST LIVE: {p}")
+        except Exception as e:
+            out_lines.append(f"EXCHANGERATE FAIL: {e}")
+    # --- CRYPTO KE LIYE - BINA KEY ---
+    if coin in ["bitcoin", "ethereum", "solana", "xrp", "doge"]:
+        sym = "BTC" if coin == "bitcoin" else "ETH" if coin == "ethereum" else "SOL" if coin == "solana" else "XRP" if coin == "xrp" else "DOGE"
+        # 1. Kraken - FREE, NO KEY - SAB SE SAHI LIVE
+        try:
+            pair = "XBTUSD" if sym == "BTC" else sym + "USD"
+            r = requests.get(f"https://api.kraken.com/0/public/Ticker?pair={pair}", timeout=8)
+            if r.status_code == 200:
+                res = r.json()["result"]
+                k = list(res.keys())[0]
+                p = float(res[k]["c"][0])
+                prices.append(p)
+                out_lines.append(f"KRAKEN LIVE: {p}")
+        except Exception as e:
+            out_lines.append(f"KRAKEN FAIL: {e}")
+        # 2. Binance - FREE
+        try:
+            r = requests.get(f"https://api.binance.com/api/v3/ticker/price?symbol={sym}USDT", timeout=8)
+            if r.status_code == 200:
+                p = float(r.json()["price"])
+                prices.append(p)
+                out_lines.append(f"BINANCE LIVE: {p}")
+        except Exception as e:
+            out_lines.append(f"BINANCE FAIL: {e}")
+        # 3. Coinbase - FREE
+        try:
+            r = requests.get(f"https://api.coinbase.com/v2/prices/{sym}-USD/spot", timeout=8)
+            if r.status_code == 200:
+                p = float(r.json()["data"]["amount"])
+                prices.append(p)
+                out_lines.append(f"COINBASE LIVE: {p}")
+        except Exception as e:
+            out_lines.append(f"COINBASE FAIL: {e}")
+        # 4. CoinGecko - FREE
+        try:
+            gid = "bitcoin" if coin == "bitcoin" else "ethereum" if coin == "ethereum" else "solana" if coin == "solana" else "ripple" if coin == "xrp" else "dogecoin"
+            r = requests.get(f"https://api.coingecko.com/api/v3/simple/price?ids={gid}&vs_currencies=usd", timeout=8)
+            if r.status_code == 200:
+                p = float(r.json()[gid]["usd"])
+                prices.append(p)
+                out_lines.append(f"COINGECKO LIVE: {p}")
+        except Exception as e:
+            out_lines.append(f"COINGECKO FAIL: {e}")
+    # --- GOLD KE LIYE ---
     if coin == "gold":
         try:
             r = requests.get("https://data-asg.goldprice.org/db_XAU.json", timeout=8)
             if r.status_code == 200:
                 p = float(r.json()["items"][0]["price"])
                 prices.append(p)
-                out += f"GOLD SPOT LIVE: {p}\n"
+                out_lines.append(f"GOLD SPOT LIVE: {p}")
         except:
             pass
-    # SOURCE 6: YAHOO
-    try:
-        r = requests.get("https://query1.finance.yahoo.com/v8/finance/chart/" + yahoo + "?range=1d&interval=1m", timeout=10, headers={"User-Agent": "Mozilla/5.0"})
-        if r.status_code == 200:
-            res = r.json()["chart"]["result"][0]
-            meta = res.get("meta", {})
-            if "regularMarketPrice" in meta and meta["regularMarketPrice"]:
-                p = float(meta["regularMarketPrice"])
+        try:
+            r = requests.get("https://api.coingecko.com/api/v3/simple/price?ids=pax-gold&vs_currencies=usd", timeout=8)
+            if r.status_code == 200:
+                p = float(r.json()["pax-gold"]["usd"])
                 prices.append(p)
-                out += f"YAHOO LIVE: {p}\n"
-    except:
-        pass
-    if prices:
-        avg = sum(prices) / len(prices)
-        out += f"FINAL LIVE PRICE: {avg:.5f} | Sab sources: {prices}\n"
-        return out
-    return "LIVE PRICE NAHI MIL RAHI - DOBARA BOLO"
+                out_lines.append(f"PAXG LIVE: {p}")
+        except:
+            pass
+    if not prices:
+        return "LIVE PRICE NAHI MIL RAHI - API DOWN HAI - 1 MIN BAAD DOBARA BOLO\n" + "\n".join(out_lines)
+    avg = sum(prices) / len(prices)
+    # Weekend check - Forex band hai to bata do
+    is_weekend = datetime.datetime.now().weekday() >= 5
+    weekend_note = "\nNOTE: Aaj Weekend Hai - Forex Market Band Hai - Is Liye Price Kal Wali Hi Rahegi - Monday Ko Hilegi!" if (is_weekend and coin in ["eurusd", "gbpusd", "usdjpy"]) else ""
+    out = f"{coin.upper()} LIVE PRICE: {avg:.5f}\n" + "\n".join(out_lines) + f"\nTIME: {datetime.datetime.now().strftime('%d %H:%M:%S')}" + weekend_note
+    return out
 
 def get_candles(symbol, interval, limit):
     try:
@@ -372,7 +385,6 @@ def get_candles(symbol, interval, limit):
     except:
         pass
     return []
-
 def trading_master_analysis(text):
     coin, bin_sym, yahoo = pair_nikalo(text)
     if not coin:
@@ -405,9 +417,9 @@ def trading_master_analysis(text):
     prev_high = max(h1_high[-40:-20]) if len(h1_high) >= 40 else last_high
     prev_low = min(h1_low[-40:-20]) if len(h1_low) >= 40 else last_low
     if last > last_high:
-        structure = "BOS UP - Market ne upar ka high toda hai - Buyers strong hain"
+        structure = "BOS UP - Buyers strong hain"
     elif last < last_low:
-        structure = "BOS DOWN - Market ne neeche ka low toda hai - Sellers strong hain"
+        structure = "BOS DOWN - Sellers strong hain"
     elif last > prev_high and last < last_high:
         structure = "CHOCH - Trend badal raha hai"
     else:
@@ -452,7 +464,6 @@ Support: {support} | Resistance: {resistance}
 """
     calc = f"LAST: {last} | RSI: {rsi:.1f} | MACD: {macd:.2f} | MA20: {ma20:.2f} | MA50: {ma50:.2f} | SUPPORT: {support} | RESISTANCE: {resistance} | STRUCTURE: {structure} | BULLISH OB: {bullish_ob} | BEARISH OB: {bearish_ob}"
     return out, calc
-
 def data_download(text):
     coin, bin_sym, yahoo = pair_nikalo(text)
     total_min, label, candle = parse_request(text)
@@ -497,7 +508,6 @@ def data_download(text):
         for row in rows:
             w.writerow(row)
     return filename, str(len(rows)) + " rows | " + interval + " | " + label
-
 def yaad_save(baat):
     yaad = load("yaad.json", [])
     ab = datetime.datetime.now()
@@ -515,7 +525,6 @@ def yaad_save(baat):
     nayi.append({"date": ab.isoformat(), "baat": baat})
     save("yaad.json", nayi)
     return nayi
-
 def book_save(name, summary, full_text):
     books = load("books.json", [])
     ab = datetime.datetime.now()
@@ -531,7 +540,6 @@ def book_save(name, summary, full_text):
     nayi.append({"date": ab.isoformat(), "name": name, "summary": summary, "text": full_text[:10000]})
     save("books.json", nayi)
     return nayi
-
 def nazar_loop():
     while True:
         try:
@@ -548,7 +556,6 @@ def nazar_loop():
         except:
             time.sleep(60)
 threading.Thread(target=nazar_loop, daemon=True).start()
-
 @bot.message_handler(commands=['start'])
 def start(m):
     chat = load("chat.json", [])
@@ -556,7 +563,6 @@ def start(m):
     if j:
         bot.reply_to(m, j)
     save_chat(chat, "/start", j)
-
 @bot.message_handler(content_types=['document'])
 def pdf_parho(m):
     try:
@@ -584,6 +590,7 @@ def pdf_parho(m):
     except Exception as e:
         bot.reply_to(m, "PDF me masla aaya: " + str(e) + " - Dobara bhejo.")
 
+# ===== HAR BAAT - PRICE KE LIYE GROQ BAND - SEEDHA API =====
 @bot.message_handler(func=lambda m: True)
 def har_baat(m):
     if not m.text:
@@ -594,9 +601,20 @@ def har_baat(m):
         bot.send_chat_action(m.chat.id, 'typing')
     except:
         pass
+    low = text.lower()
+    # --- PRICE CHECK - BINA GROQ KE - SEEDHA API SE ---
+    # Agar user ne sirf price puchi hai to yahin se jawab de do, Groq ko mat bhejo!
+    is_price_only = ("price" in low or "rate" in low or "kitne ka" in low or "batna" in low or "batao" in low) and ("trade" not in low and "signal" not in low and "entry" not in low and "analysis" not in low and "order block" not in low and "order" not in low)
+    coin_check, _, _ = pair_nikalo(text)
+    if is_price_only and coin_check:
+        live = live_market(text)
+        # Seedha API wala jawab - Groq nahi - Ratta nahi!
+        bot.reply_to(m, live)
+        save_chat(chat, text, live)
+        return
+    # --- BAQI SAB KE LIYE DIMAGH ---
     soch_prompt = f"""Tum IQRA ho. User ne ye bola: "{text}"
 SAB SE ZAROORI RULE:
-- Agar user ne sirf PRICE puchi hai - jaise 'Eur USD price', 'Gold price' - to TYPE: price likho - TRADE MAT DO!
 - Agar user ne TRADE manga hai - jaise 'trade do', 'entry do', 'signal do' - tabhi TYPE: trade likho!
 - Agar user ne ANALYSIS manga hai - jaise 'analysis karo', 'order block dekho', 'market kaisa hai' - tabhi TYPE: analysis likho!
 - Agar user ne DATA manga hai to TYPE: data likho!
@@ -605,9 +623,7 @@ SAB SE ZAROORI RULE:
 - Agar link bheja hai to TYPE: website likho!
 - Agar sirf baat hai to TYPE: baat likho!
 Sirf is format me jawab do:
-SEARCH: <jo dhoondna hai> | TYPE: <price / trade / analysis / book / movie / data / website / yaad / baat>
-Agar internet ki zaroorat nahi to SEARCH: NO likho.
-Agar purani baat hai to SEARCH: MEMORY likho.
+SEARCH: <jo dhoondna hai> | TYPE: <trade / analysis / book / movie / data / website / yaad / baat>
 """
     soch = mind(URDU_SYSTEM, soch_prompt, max_tokens=300)
     print("SOCH: " + str(soch), flush=True)
@@ -631,10 +647,7 @@ Agar purani baat hai to SEARCH: MEMORY likho.
     calc = ""
     fname = None
     info = ""
-    if search_type == "price":
-        live = live_market(text)
-        net_data = f"SIRF PRICE CHAHIYE - TRADE MAT DO. LIVE: {live}"
-    elif search_query and search_query.upper() not in ["NO", "MEMORY", "NONE", ""]:
+    if search_query and search_query.upper() not in ["NO", "MEMORY", "NONE", ""]:
         try:
             bot.reply_to(m, "Haan, dhoond rahi hu... thora wait karo...")
         except:
@@ -665,14 +678,6 @@ Agar purani baat hai to SEARCH: MEMORY likho.
                         net_data = info
             else:
                 net_data = net_search(search_query)
-        elif search_type == "nazar":
-            watch = load("watch.json", [])
-            if "hata" in text.lower() or "band" in text.lower():
-                save("watch.json", [])
-            else:
-                watch.append({"pair": text, "owner": m.chat.id, "date": datetime.datetime.now().isoformat()})
-                save("watch.json", watch)
-            net_data = "Nazar wala kaam kar diya."
         else:
             net_data = net_search(search_query)
             if len(net_data) < 200:
@@ -698,12 +703,10 @@ LIVE MARKET / TRADING MASTER:
 {calc}
 DATA FILE: {info}
 AB KAAM:
-- Agar TYPE price hai to SIRF PRICE DO - Entry, SL, TP, RSI, MACD kuch mat do! Jo LIVE price di hai wahi do, apne mind se 1.0743 jaisi purani price mat banao!
-- Agar TYPE trade hai to Entry, SL, TP, Reason do - Order Block, Old Data, Market Behave se!
-- Agar TYPE analysis hai to PURA TRADING MASTER DO - Order Block, Old Data 100 Din, Market Behave, Structure BOS/CHOCH, Liquidity, RSI, MACD, MA, Support, Resistance - Phir Entry / SL / TP!
-- Agar TYPE book hai to uska summary do aur yaad rakho.
+- Agar TYPE trade hai to Entry, SL, TP do - Order Block, Old Data se!
+- Agar TYPE analysis hai to PURA TRADING MASTER DO - Order Block, Old Data 100 Din, Market Behave, BOS/CHOCH, Liquidity, RSI, MACD, MA, Support, Resistance!
+- Agar TYPE book hai to summary do aur yaad rakho.
 - Agar TYPE movie hai to story, review do.
-- Agar purani baat hai to memory se jawab do.
 - Kabhi mat bolo ke me nahi kar sakti.
 - Sirf 'tum' bolo, kabhi 'aap' mat bolo.
 - Dost jaisa short, saaf Roman Urdu me jawab do. Ratta mat maro.
@@ -724,7 +727,6 @@ AB KAAM:
                 pass
     else:
         bot.reply_to(m, "Thora masla aa gaya, dobara bolo...")
-
 print("BOT START HO GAYA", flush=True)
 try:
     bot.delete_webhook(drop_pending_updates=True)
