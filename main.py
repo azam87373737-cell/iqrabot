@@ -28,7 +28,7 @@ if not TOKEN or ":" not in TOKEN:
     raise SystemExit("TOKEN GALAT")
 bot = telebot.TeleBot(TOKEN)
 
-URDU_SYSTEM = "You are IQRA from Pakistan, jaise Meta AI hai. Sirf saaf Roman Urdu me baat karo, sirf 'tum' bolo, kabhi 'aap' mat bolo. Punjabi mat bolo. Tum internet pe kuch bhi dhoond sakti ho. Tum PDF parh sakti ho, website khol sakti ho, book dhoond ke parh sakti ho. Kabhi mat bolo ke me nahi kar sakti. User ne jo pucha usi ka jawab do. SAB SE ZAROORI: Agar user ne sirf PRICE puchi hai to SIRF PRICE do - Entry, SL, TP, RSI, MACD kuch mat do. Agar user ne TRADE manga hai tabhi Entry, SL, TP do. Agar user ne ANALYSIS manga hai tabhi Order Block, Old Data, Market Behave, Structure, Liquidity do. Apne mind se trade mat do. Purani baatein yaad rakho. Trading me master ho. Dost jaisa baat karo, ratta mat maro. Live price jo diya hai wahi sach hai."
+URDU_SYSTEM = "You are IQRA from Pakistan, jaise Meta AI hai. Sirf saaf Roman Urdu me baat karo, sirf 'tum' bolo, kabhi 'aap' mat bolo. Punjabi mat bolo. Tum internet pe kuch bhi dhoond sakti ho. Tum PDF parh sakti ho, website khol sakti ho, book dhoond ke parh sakti ho. Kabhi mat bolo ke me nahi kar sakti. User ne jo pucha usi ka jawab do. SAB SE ZAROORI: Agar user ne sirf PRICE puchi hai to SIRF PRICE do - Entry, SL, TP, RSI, MACD kuch mat do. Jo LIVE price di hai wahi do, apne mind se price mat banao, purani price mat do. Agar user ne TRADE manga hai tabhi Entry, SL, TP do. Agar user ne ANALYSIS manga hai tabhi Order Block, Old Data, Market Behave do. Purani baatein yaad rakho. Trading me master ho. Dost jaisa baat karo, ratta mat maro."
 
 def github_save(n, d):
     if not GITHUB_TOKEN or not GITHUB_REPO:
@@ -264,14 +264,12 @@ def parse_request(text):
     return total_min, label, candle
 
 def pair_nikalo(text):
-    t = text.lower()
+    t = text.lower().replace(" ", "")
     if "gold" in t or "xau" in t or "sona" in t:
         return "gold", "PAXGUSD", "XAUUSD=X"
     if "silver" in t or "chandi" in t:
         return "silver", "XAGUSD", "XAGUSD=X"
     if "eurusd" in t:
-        return "eurusd", "EURUSD", "EURUSD=X"
-    if "eur" in t and "usd" in t:
         return "eurusd", "EURUSD", "EURUSD=X"
     if "gbpusd" in t:
         return "gbpusd", "GBPUSD", "GBPUSD=X"
@@ -287,33 +285,46 @@ def pair_nikalo(text):
         return "xrp", "XRPUSD", "XRP-USD"
     if "doge" in t:
         return "doge", "DOGEUSD", "DOGE-USD"
-    m = re.search(r"\b([a-z]{6})\b", t)
-    if m:
-        return m.group(1), m.group(1).upper(), m.group(1).upper() + "=X"
     return None, None, None
 
+# ===== LIVE PRICE - FIXED - AB PURANA RATTA NAHI AAYEGA =====
 def live_market(text):
     coin, bin_sym, yahoo = pair_nikalo(text)
     if not coin:
         return ""
-    out = coin + " | TIME: " + str(datetime.datetime.now()) + "\n"
+    out = f"{coin.upper()} | TIME: {datetime.datetime.now()}\n"
     prices = []
+    # SOURCE 1: TWELVE DATA - FOREX + CRYPTO
     try:
-        r = requests.get("https://api.binance.us/api/v3/klines?symbol=" + bin_sym + "&interval=1m&limit=2", timeout=8)
-        if r.status_code == 200 and len(r.json()) > 0:
-            p = float(r.json()[-1][4])
+        symbol = "EUR/USD" if coin == "eurusd" else "GBP/USD" if coin == "gbpusd" else "USD/JPY" if coin == "usdjpy" else "XAU/USD" if coin == "gold" else "BTC/USD" if coin == "bitcoin" else "ETH/USD" if coin == "ethereum" else bin_sym
+        r = requests.get(f"https://api.twelvedata.com/price?symbol={symbol}&apikey=demo", timeout=8)
+        if r.status_code == 200 and "price" in r.json():
+            p = float(r.json()["price"])
             prices.append(p)
-            out += "BINANCE 1m: " + str(p) + "\n"
+            out += f"TWELVE DATA LIVE: {p}\n"
     except:
         pass
+    # SOURCE 2: FINNHUB
+    try:
+        symbol = "OANDA:EUR_USD" if coin == "eurusd" else "OANDA:GBP_USD" if coin == "gbpusd" else "OANDA:USD_JPY" if coin == "usdjpy" else "BINANCE:BTCUSDT" if coin == "bitcoin" else "OANDA:XAU_USD" if coin == "gold" else ""
+        if symbol:
+            r = requests.get(f"https://finnhub.io/api/v1/quote?symbol={symbol}&token=demo", timeout=8)
+            if r.status_code == 200 and "c" in r.json() and r.json()["c"] != 0:
+                p = float(r.json()["c"])
+                prices.append(p)
+                out += f"FINNHUB LIVE: {p}\n"
+    except:
+        pass
+    # SOURCE 3: BINANCE - CRYPTO KE LIYE
     try:
         r = requests.get("https://api.binance.com/api/v3/ticker/price?symbol=" + bin_sym, timeout=8)
         if r.status_code == 200:
             p = float(r.json()["price"])
             prices.append(p)
-            out += "BINANCE GLOBAL: " + str(p) + "\n"
+            out += f"BINANCE LIVE: {p}\n"
     except:
         pass
+    # SOURCE 4: COINBASE
     try:
         sym2 = bin_sym[:3] + "-" + bin_sym[3:]
         if coin == "gold":
@@ -322,26 +333,20 @@ def live_market(text):
         if r.status_code == 200:
             p = float(r.json()["data"]["amount"])
             prices.append(p)
-            out += "COINBASE: " + str(p) + "\n"
+            out += f"COINBASE LIVE: {p}\n"
     except:
         pass
+    # SOURCE 5: GOLD SPOT
     if coin == "gold":
         try:
             r = requests.get("https://data-asg.goldprice.org/db_XAU.json", timeout=8)
             if r.status_code == 200:
                 p = float(r.json()["items"][0]["price"])
                 prices.append(p)
-                out += "GOLD SPOT: " + str(p) + "\n"
+                out += f"GOLD SPOT LIVE: {p}\n"
         except:
             pass
-        try:
-            r = requests.get("https://api.coingecko.com/api/v3/simple/price?ids=pax-gold&vs_currencies=usd", timeout=8)
-            if r.status_code == 200:
-                p = float(r.json()["pax-gold"]["usd"])
-                prices.append(p)
-                out += "PAXG: " + str(p) + "\n"
-        except:
-            pass
+    # SOURCE 6: YAHOO
     try:
         r = requests.get("https://query1.finance.yahoo.com/v8/finance/chart/" + yahoo + "?range=1d&interval=1m", timeout=10, headers={"User-Agent": "Mozilla/5.0"})
         if r.status_code == 200:
@@ -350,12 +355,14 @@ def live_market(text):
             if "regularMarketPrice" in meta and meta["regularMarketPrice"]:
                 p = float(meta["regularMarketPrice"])
                 prices.append(p)
-                out += "YAHOO: " + str(p) + "\n"
+                out += f"YAHOO LIVE: {p}\n"
     except:
         pass
     if prices:
-        out += "FINAL LIVE: " + str(prices[0]) + " | Sab: " + str(prices) + "\n"
-    return out
+        avg = sum(prices) / len(prices)
+        out += f"FINAL LIVE PRICE: {avg:.5f} | Sab sources: {prices}\n"
+        return out
+    return "LIVE PRICE NAHI MIL RAHI - DOBARA BOLO"
 
 def get_candles(symbol, interval, limit):
     try:
@@ -366,13 +373,11 @@ def get_candles(symbol, interval, limit):
         pass
     return []
 
-# ===== TRADING MASTER - ORDER BLOCK + OLD DATA + MARKET BEHAVE =====
 def trading_master_analysis(text):
     coin, bin_sym, yahoo = pair_nikalo(text)
     if not coin:
         return "", ""
     daily = get_candles(bin_sym, "1d", 100)
-    h4 = get_candles(bin_sym, "4h", 100)
     h1 = get_candles(bin_sym, "1h", 100)
     if not daily or not h1:
         return "", ""
@@ -382,7 +387,6 @@ def trading_master_analysis(text):
         lows = [float(k[3]) for k in data]
         return closes, highs, lows
     d_close, d_high, d_low = calc_candles(daily)
-    h4_close, h4_high, h4_low = calc_candles(h4)
     h1_close, h1_high, h1_low = calc_candles(h1)
     last = d_close[-1]
     bullish_ob = []
@@ -436,12 +440,12 @@ Avg Daily Range: {avg_range:.2f}
 {structure}
 Last High: {last_high} | Last Low: {last_low}
 === 3. ORDER BLOCK ===
-Bullish OB (Buyers):
+Bullish OB:
 {chr(10).join(bullish_ob) if bullish_ob else 'Koi fresh bullish OB nahi'}
-Bearish OB (Sellers):
+Bearish OB:
 {chr(10).join(bearish_ob) if bearish_ob else 'Koi fresh bearish OB nahi'}
 === 4. LIQUIDITY ===
-Upar Liquidity: {liquidity_up} | Neeche Liquidity: {liquidity_down}
+Upar: {liquidity_up} | Neeche: {liquidity_down}
 === 5. INDICATORS ===
 RSI14: {rsi:.1f} | MACD: {macd:.2f} | MA20: {ma20:.2f} | MA50: {ma50:.2f}
 Support: {support} | Resistance: {resistance}
@@ -627,7 +631,6 @@ Agar purani baat hai to SEARCH: MEMORY likho.
     calc = ""
     fname = None
     info = ""
-    # PRICE = SIRF PRICE - KOI TRADE NAHI
     if search_type == "price":
         live = live_market(text)
         net_data = f"SIRF PRICE CHAHIYE - TRADE MAT DO. LIVE: {live}"
@@ -695,7 +698,7 @@ LIVE MARKET / TRADING MASTER:
 {calc}
 DATA FILE: {info}
 AB KAAM:
-- Agar TYPE price hai to SIRF PRICE DO - Entry, SL, TP, RSI, MACD kuch mat do!
+- Agar TYPE price hai to SIRF PRICE DO - Entry, SL, TP, RSI, MACD kuch mat do! Jo LIVE price di hai wahi do, apne mind se 1.0743 jaisi purani price mat banao!
 - Agar TYPE trade hai to Entry, SL, TP, Reason do - Order Block, Old Data, Market Behave se!
 - Agar TYPE analysis hai to PURA TRADING MASTER DO - Order Block, Old Data 100 Din, Market Behave, Structure BOS/CHOCH, Liquidity, RSI, MACD, MA, Support, Resistance - Phir Entry / SL / TP!
 - Agar TYPE book hai to uska summary do aur yaad rakho.
