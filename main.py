@@ -1,4 +1,4 @@
-import telebot, os, requests, re, threading, time, datetime, csv, json, urllib.parse
+import telebot, os, requests, re, threading, time, datetime, csv, json, urllib.parse, base64
 from flask import Flask
 app = Flask(__name__)
 @app.route('/')
@@ -12,31 +12,67 @@ try:
 except:
     fitz = None
 
+# ===== UPDATE: DISK HATA DI - AB GITHUB PE FREE MEMORY - PAID NAHI =====
+DATA_DIR = "/data" if os.path.exists("/data") else "."
+os.makedirs(os.path.join(DATA_DIR, "data"), exist_ok=True)
+GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "").strip()
+GITHUB_REPO = os.environ.get("GITHUB_REPO", "").strip()
+print(f"GITHUB_REPO: {GITHUB_REPO} | TOKEN: {'YES' if GITHUB_TOKEN else 'NO'}", flush=True)
+
+def F(n):
+    return os.path.join(DATA_DIR, n)
+
 TOKEN = os.environ.get("BOT_TOKEN", "").strip().replace(" ", "").replace("\n", "").replace("\r", "").replace('"', "").replace("'", "")
 GROQ_KEY = os.environ.get("GROQ_KEY", "").strip().replace(" ", "").replace("\n", "").replace("\r", "").replace('"', "").replace("'", "")
 if not TOKEN or ":" not in TOKEN:
     raise SystemExit("TOKEN GALAT")
 bot = telebot.TeleBot(TOKEN)
 
-# ===== SIRF SAAF URDU - PUNJABI NAHI - INDIAN NAHI =====
-URDU_SYSTEM = "You are IQRA from Pakistan. Sirf saaf Roman Urdu me baat karo. Punjabi bilkul mat bolo. Banned Punjabi words: ae, hove, chaunda, chahnda, jaavega, jaan gi, das, hovega, kar le. Banned Indian words: aap, kripya, avashya, zaroor, batayein. Sahi Urdu words: han, kya haal hai, suno, samajh gaya, theek hai, acha, batao, yaad rakhungi, main kar dungi. Sab se zaroori: User ne jo sawal pucha hai, usi ka jawab do. Topic mat badlo. Agar user ne kaha Urdu bolo, to sirf ye bolo ke theek hai ab se Urdu me baat karungi, books ki kahani mat sunao. Agar user ne kaha kya kar rahe ho, to batao kya kar rahi ho, trade ki baat mat shuru karo. Har jawab seedha usi baat ka ho. Lambi report, ###, table mat banao. Dost jaisa short jawab do. Jab user kahe yaad rakho, to tum khud yaad rakho, user ko mat bolo Google Keep me save karo. Live price jo diya hai wahi sach hai, apne mind se price mat banao. Koi purana fixed jawab mat do, har baar naya socho."
+URDU_SYSTEM = "You are IQRA from Pakistan. Sirf saaf Roman Urdu me baat karo. Punjabi bilkul mat bolo. Banned Punjabi words: ae, hove, chaunda, chahnda, jaavega, jaan gi, das, hovega. Banned Indian words: aap, kripya, avashya, zaroor, batayein. Sahi Urdu words: han, kya haal hai, suno, samajh gaya, theek hai, acha, batao, yaad rakhungi, main kar dungi. Sab se zaroori: User ne jo sawal pucha hai, usi ka jawab do. Topic mat badlo. Memory me jo purani baatein di hain, unko yaad rakho, pehla msg bhi mat bhulo. Agar user puche yaad hai to memory se sahi jawab do. Lambi report, ###, table mat banao. Dost jaisa short jawab do. Jab user kahe yaad rakho, to tum khud yaad rakho, user ko mat bolo Google Keep me save karo. Live price jo diya hai wahi sach hai, apne mind se price mat banao."
 
-def load(n, d):
+def github_save(n, d):
+    if not GITHUB_TOKEN or not GITHUB_REPO:
+        return
     try:
-        with open(n) as f:
-            return json.load(f)
-    except:
-        return d
-
-def save(n, d):
-    try:
-        with open(n, "w") as f:
-            json.dump(d, f)
+        r = requests.get(f"https://api.github.com/repos/{GITHUB_REPO}/contents/{n}", headers={"Authorization": "token " + GITHUB_TOKEN}, timeout=10)
+        sha = r.json().get("sha", "") if r.status_code == 200 else ""
+        content = base64.b64encode(json.dumps(d).encode()).decode()
+        data = {"message": "memory update", "content": content}
+        if sha:
+            data["sha"] = sha
+        requests.put(f"https://api.github.com/repos/{GITHUB_REPO}/contents/{n}", json=data, headers={"Authorization": "token " + GITHUB_TOKEN}, timeout=15)
     except:
         pass
 
+def github_load(n, d):
+    if not GITHUB_TOKEN or not GITHUB_REPO:
+        return d
+    try:
+        r = requests.get(f"https://api.github.com/repos/{GITHUB_REPO}/contents/{n}", headers={"Authorization": "token " + GITHUB_TOKEN}, timeout=10)
+        if r.status_code == 200:
+            content = base64.b64decode(r.json()["content"]).decode()
+            return json.loads(content)
+    except:
+        pass
+    return d
+
+def load(n, d):
+    try:
+        with open(F(n)) as f:
+            return json.load(f)
+    except:
+        pass
+    return github_load(n, d)
+
+def save(n, d):
+    try:
+        with open(F(n), "w") as f:
+            json.dump(d, f)
+    except:
+        pass
+    threading.Thread(target=github_save, args=(n, d), daemon=True).start()
+
 def has(text, words):
-    # Poora word match karo - chota tukra nahi - taake galat topic na pakde
     for w in words:
         if re.search(r"\b" + re.escape(w) + r"\b", text):
             return True
@@ -58,6 +94,39 @@ def save_chat(chat, text, j):
         except:
             nayi.append(c)
     save("chat.json", nayi)
+    if len(nayi) % 20 == 0:
+        try:
+            summ = ""
+            for c in nayi[-20:]:
+                summ += str(c.get("user","")) + " | " + str(c.get("iqra",""))[:200] + "\n"
+            yaad_save("CHAT SUMMARY 20 MSG: " + summ[:2000])
+        except:
+            pass
+
+def get_full_memory():
+    chat = load("chat.json", [])
+    yaad = load("yaad.json", [])
+    books = load("books.json", [])
+    out = "=== HAMARI PURANI BAATEIN - PEHLE SE LE KE AB TAK ===\n"
+    if len(chat) > 30:
+        for c in chat[:10]:
+            out += "PEHLA: User: " + str(c.get("user","")) + " | IQRA: " + str(c.get("iqra",""))[:300] + "\n"
+        out += "... beech ki baatein summary me hain ...\n"
+        for c in chat[-20:]:
+            out += "User: " + str(c.get("user","")) + " | IQRA: " + str(c.get("iqra",""))[:300] + "\n"
+    else:
+        for c in chat:
+            out += "User: " + str(c.get("user","")) + " | IQRA: " + str(c.get("iqra",""))[:300] + "\n"
+    out += "\n=== YAAD KI HUI BAATEIN ===\n"
+    for y in yaad[-30:]:
+        if isinstance(y, dict):
+            out += str(y.get("baat",""))[:600] + "\n"
+        else:
+            out += str(y)[:600] + "\n"
+    out += "\n=== BOOKS ===\n"
+    for b in books:
+        out += "BOOK: " + str(b.get("name","")) + " | " + str(b.get("summary",""))[:1000] + "\n"
+    return out, chat, yaad, books
 
 def mind(system, user, max_tokens=2000):
     if not GROQ_KEY:
@@ -166,26 +235,65 @@ def live_market(text):
     coin, bin_sym, yahoo = pair_nikalo(text)
     if not coin:
         return ""
-    out = coin + " | " + str(datetime.datetime.now()) + "\n"
+    out = coin + " | TIME: " + str(datetime.datetime.now()) + "\n"
+    prices = []
+    try:
+        r = requests.get("https://api.binance.us/api/v3/klines?symbol=" + bin_sym + "&interval=1m&limit=2", timeout=8)
+        if r.status_code == 200 and len(r.json()) > 0:
+            p = float(r.json()[-1][4])
+            prices.append(p)
+            out += "BINANCE 1m CLOSE: " + str(p) + "\n"
+    except:
+        pass
+    try:
+        r = requests.get("https://api.binance.com/api/v3/ticker/price?symbol=" + bin_sym, timeout=8)
+        if r.status_code == 200:
+            p = float(r.json()["price"])
+            prices.append(p)
+            out += "BINANCE GLOBAL: " + str(p) + "\n"
+    except:
+        pass
+    try:
+        sym2 = bin_sym[:3] + "-" + bin_sym[3:]
+        if coin == "gold":
+            sym2 = "PAXG-USD"
+        r = requests.get("https://api.coinbase.com/v2/prices/" + sym2 + "/spot", timeout=8)
+        if r.status_code == 200:
+            p = float(r.json()["data"]["amount"])
+            prices.append(p)
+            out += "COINBASE: " + str(p) + "\n"
+    except:
+        pass
     if coin == "gold":
         try:
-            r = requests.get("https://api.coingecko.com/api/v3/simple/price?ids=pax-gold&vs_currencies=usd", timeout=10)
+            r = requests.get("https://data-asg.goldprice.org/db_XAU.json", timeout=8)
             if r.status_code == 200:
-                out += "LIVE GOLD PAXG: " + str(r.json()["pax-gold"]["usd"]) + " USD\n"
+                p = float(r.json()["items"][0]["price"])
+                prices.append(p)
+                out += "GOLD SPOT: " + str(p) + "\n"
         except:
             pass
         try:
-            r = requests.get("https://data-asg.goldprice.org/db_XAU.json", timeout=10)
+            r = requests.get("https://api.coingecko.com/api/v3/simple/price?ids=pax-gold&vs_currencies=usd", timeout=8)
             if r.status_code == 200:
-                out += "LIVE GOLD SPOT: " + str(r.json()["items"][0]["price"]) + " " + str(r.json()["items"][0]["curr"]) + "\n"
+                p = float(r.json()["pax-gold"]["usd"])
+                prices.append(p)
+                out += "PAXG COINGECKO: " + str(p) + "\n"
         except:
             pass
     try:
-        r = requests.get("https://api.binance.us/api/v3/ticker/price?symbol=" + bin_sym, timeout=8)
+        r = requests.get("https://query1.finance.yahoo.com/v8/finance/chart/" + yahoo + "?range=1d&interval=1m", timeout=10, headers={"User-Agent": "Mozilla/5.0"})
         if r.status_code == 200:
-            out += "BINANCE " + bin_sym + ": " + str(r.json()["price"]) + "\n"
+            res = r.json()["chart"]["result"][0]
+            meta = res.get("meta", {})
+            if "regularMarketPrice" in meta and meta["regularMarketPrice"]:
+                p = float(meta["regularMarketPrice"])
+                prices.append(p)
+                out += "YAHOO: " + str(p) + "\n"
     except:
         pass
+    if prices:
+        out += "FINAL LIVE PRICE: " + str(prices[0]) + " | Sab sources: " + str(prices) + "\n"
     return out
 
 def full_analysis(text):
@@ -213,12 +321,6 @@ def full_analysis(text):
             out += "15M LAST 20:\n"
             for k in r2.json()[-20:]:
                 dt = datetime.datetime.fromtimestamp(int(k[0]) / 1000).strftime("%d %H:%M")
-                out += dt + " C:" + str(k[4]) + " H:" + str(k[2]) + " L:" + str(k[3]) + "\n"
-        r3 = requests.get("https://api.binance.us/api/v3/klines?symbol=" + bin_sym + "&interval=1d&limit=30", timeout=15)
-        if r3.status_code == 200:
-            out += "1D LAST 15:\n"
-            for k in r3.json()[-15:]:
-                dt = datetime.datetime.fromtimestamp(int(k[0]) / 1000).strftime("%Y-%m-%d")
                 out += dt + " C:" + str(k[4]) + " H:" + str(k[2]) + " L:" + str(k[3]) + "\n"
     except Exception as e:
         out += "ERR " + str(e) + "\n"
@@ -257,7 +359,7 @@ def data_download(text):
     total_min, label, candle = parse_request(text)
     if not coin or not total_min:
         return None, ""
-    os.makedirs("data", exist_ok=True)
+    filename = os.path.join(DATA_DIR, "data", coin.upper() + "_" + label + "_" + (candle or "auto") + ".csv")
     if candle:
         interval = candle
         if interval == "5m":
@@ -290,7 +392,6 @@ def data_download(text):
         limit = 1
     if limit > 1000:
         limit = 1000
-    filename = "data/" + coin.upper() + "_" + label + "_" + interval + ".csv"
     rows = []
     try:
         r = requests.get("https://api.binance.us/api/v3/klines?symbol=" + bin_sym + "&interval=" + interval + "&limit=" + str(limit), timeout=30)
@@ -366,22 +467,25 @@ threading.Thread(target=nazar_loop, daemon=True).start()
 
 @bot.message_handler(commands=['start'])
 def start(m):
-    j = mind(URDU_SYSTEM, "USER KA SAWAL: start - Isi ka jawab do, topic mat badlo.")
+    chat = load("chat.json", [])
+    j = mind(URDU_SYSTEM, "USER KA SAWAL: start")
     if j:
         bot.reply_to(m, j)
+    save_chat(chat, "/start", j)
 
 @bot.message_handler(content_types=['document'])
 def pdf_parho(m):
     try:
         fi = bot.get_file(m.document.file_id)
         data = bot.download_file(fi.file_path)
-        open("temp.pdf", "wb").write(data)
-        doc = fitz.open("temp.pdf")
+        open(os.path.join(DATA_DIR, "temp.pdf"), "wb").write(data)
+        doc = fitz.open(os.path.join(DATA_DIR, "temp.pdf"))
         txt = ""
         for p in doc:
             txt += p.get_text() + "\n"
         doc.close()
-        j = mind(URDU_SYSTEM, "USER KA SAWAL: Is book ko parho aur yaad karo: " + m.document.file_name + "\n" + txt[:12000] + "\nIsi ka jawab do, topic mat badlo.")
+        mem, _, _, _ = get_full_memory()
+        j = mind(URDU_SYSTEM, "USER KA SAWAL: Is book ko parho aur yaad karo: " + m.document.file_name + "\n" + txt[:12000] + "\nMemory:\n" + mem[:3000])
         if j:
             book_save(m.document.file_name, j, txt)
             yaad_save("BOOK PARHI: " + m.document.file_name + " - " + j[:1000])
@@ -397,25 +501,7 @@ def har_baat(m):
         return
     text = m.text
     low = " " + text.lower() + " "
-    chat = load("chat.json", [])
-    yaad = load("yaad.json", [])
-    books = load("books.json", [])
-    # Yaad sirf tab do jab zaroorat ho - har baar sab kuch mat daalo - warna topic badal jata hai
-    chat_text = ""
-    for c in chat[-5:]:
-        chat_text += str(c.get("user", "")) + "\n" + str(c.get("iqra", "")) + "\n"
-    yaad_text = ""
-    for y in yaad[-5:]:
-        if isinstance(y, dict):
-            yaad_text += str(y.get("baat", ""))[:500] + "\n"
-    books_text = ""
-    # Book sirf tab jab user ne book ka naam liya ho
-    if has(low, ["book", "kitab", "parhi", "parha"]):
-        for b in books[-3:]:
-            books_text += "BOOK: " + str(b.get("name", "")) + "\n" + str(b.get("summary", ""))[:1500] + "\n"
-
-    # 1. AGAR SIRF NORMAL BAAT HAI - JAISA URDU BOLO, KYA KAR RAHE HO - TO SIRF WAHI JAWAB
-    # Price / Trade / Data / Observe ka word nahi hai to seedha normal jawab
+    mem, chat, yaad, books = get_full_memory()
     is_price = has(low, ["price", "rate", "kitne ka"])
     is_trade = has(low, ["trade", "signal", "entry"])
     is_data = has(low, ["data"]) and has(low, ["download", "save", "chahiye", "nikalo"])
@@ -423,35 +509,36 @@ def har_baat(m):
     is_website = "http" in low or has(low, ["website", "link", "google"])
     is_yaad = has(low, ["yaad karo", "yaad rakho"])
     is_pair = has(low, ["gold", "btc", "bitcoin", "eth", "sol", "forex", "eurusd", "gbpusd", "sona", "crypto"])
-
-    if not is_price and not is_trade and not is_data and not is_observe and not is_website and not is_yaad and not is_pair:
-        # NORMAL BAAT - TOPIC MAT BADLO
-        j = mind(URDU_SYSTEM, "USER KA SAWAL: " + text + "\nIsi sawal ka seedha jawab do, topic mat badlo. Agar user ne kaha Urdu bolo to sirf Urdu me bolo. Agar user ne pucha kya kar rahe ho to wahi batao. Books, trade, price ki baat khud se mat shuru karo.")
+    is_memory_test = has(low, ["yaad hai", "pehla msg", "pehla message", "pehli baat", "kya bola tha"])
+    if is_memory_test:
+        j = mind(URDU_SYSTEM, "USER KA SAWAL: " + text + "\nMemory:\n" + mem[:8000] + "\nMemory se sahi jawab do.")
         if j:
             bot.reply_to(m, j)
         save_chat(chat, text, j)
         return
-
-    # 2. PRICE - BAS PRICE
+    if not is_price and not is_trade and not is_data and not is_observe and not is_website and not is_yaad and not is_pair:
+        j = mind(URDU_SYSTEM, "USER KA SAWAL: " + text + "\nMemory:\n" + mem[:6000] + "\nIsi sawal ka seedha jawab do, topic mat badlo.")
+        if j:
+            bot.reply_to(m, j)
+        save_chat(chat, text, j)
+        return
     if is_price and len(text.split()) <= 8:
         live = live_market(text)
-        j = mind(URDU_SYSTEM, "USER KA SAWAL: " + text + "\nLive:\n" + live + "\nSirf exact current price do, extra mat bolo, topic mat badlo.")
+        j = mind(URDU_SYSTEM, "USER KA SAWAL: " + text + "\nLive:\n" + live + "\nSirf exact current price do.")
         if j:
             bot.reply_to(m, j)
         save_chat(chat, text, j)
         return
-
-    # 3. DATA DOWNLOAD
     if is_data:
         total_min, label, candle = parse_request(text)
         coin, _, _ = pair_nikalo(text)
         if not total_min or not coin:
-            j = mind(URDU_SYSTEM, "USER KA SAWAL: " + text + "\nIsi ka jawab do, pucho kitne din ka aur kis pair ka data chahiye.")
+            j = mind(URDU_SYSTEM, "USER KA SAWAL: " + text + "\nIsi ka jawab do.")
             if j:
                 bot.reply_to(m, j)
             return
         fname, info = data_download(text)
-        j = mind(URDU_SYSTEM, "USER KA SAWAL: " + text + "\nFile: " + str(fname) + " Info: " + info + "\nIsi ka jawab do.")
+        j = mind(URDU_SYSTEM, "USER KA SAWAL: " + text + "\nFile: " + str(fname) + " Info: " + info)
         if j:
             bot.reply_to(m, j)
         if fname:
@@ -462,8 +549,6 @@ def har_baat(m):
                 pass
         save_chat(chat, text, j)
         return
-
-    # 4. OBSERVE / TRADE - PROPER ANALYSIS
     if is_observe or is_trade:
         analysis, calc = full_analysis(text)
         live = live_market(text)
@@ -478,62 +563,51 @@ def har_baat(m):
                 with open(fname) as ff:
                     rows = list(csv.reader(ff))
                     data_text = str(rows[1:10]) + "\n...\n" + str(rows[-30:])
-        prompt = "USER KA SAWAL: " + text + "\nANALYSIS LIVE:\n" + analysis + "\nCALC: " + calc + "\nLive:\n" + live + "\nData: " + data_text + " " + info + "\nNet:\n" + net[:4000] + "\nIsi sawal ka jawab do, topic mat badlo. Jo indicator user ne bola hai usi se trade karo, agar koi indicator nahi bola to khud jo sahi lage usi se karo. Trade mangi hai to Entry, SL, TP, Reason do. Observe bola hai to trend, support, resistance batao."
+        prompt = "USER KA SAWAL: " + text + "\nANALYSIS:\n" + analysis + "\nCALC: " + calc + "\nLive:\n" + live + "\nData: " + data_text + " " + info + "\nNet:\n" + net[:4000] + "\nMemory:\n" + mem[:3000] + "\nIsi sawal ka jawab do. Trade mangi hai to Entry, SL, TP, Reason do."
         j = mind(URDU_SYSTEM, prompt)
         if j:
             yaad_save(text + " - OBSERVE/TRADE: " + j[:1000])
             bot.reply_to(m, j)
         save_chat(chat, text, j)
         return
-
-    # 5. NAZAR RAKHO
     if has(low, ["nazar rakho", "nazar rakh"]):
         watch = load("watch.json", [])
         watch.append({"pair": text, "owner": m.chat.id, "date": datetime.datetime.now().isoformat()})
         save("watch.json", watch)
-        j = mind(URDU_SYSTEM, "USER KA SAWAL: " + text + "\nIsi ka jawab do.")
+        j = mind(URDU_SYSTEM, "USER KA SAWAL: " + text)
         if j:
             bot.reply_to(m, j)
         return
-
     if has(low, ["nazar hata", "nazar mat rakho"]):
         save("watch.json", [])
         j = mind(URDU_SYSTEM, "USER KA SAWAL: " + text)
         if j:
             bot.reply_to(m, j)
         return
-
-    # 6. WEBSITE
     if is_website:
         net = net_search(text)
         web = website_parho(text)
-        j = mind(URDU_SYSTEM, "USER KA SAWAL: " + text + "\nNet:\n" + net + "\nWebsite:\n" + web + "\nIsi ka jawab do, topic mat badlo.")
+        j = mind(URDU_SYSTEM, "USER KA SAWAL: " + text + "\nNet:\n" + net + "\nWebsite:\n" + web + "\nMemory:\n" + mem[:2000])
         if j:
             bot.reply_to(m, j)
         save_chat(chat, text, j)
         return
-
-    # 7. YAAD KARO
     if is_yaad:
         yaad_save(text)
-        j = mind(URDU_SYSTEM, "USER KA SAWAL: " + text + "\nIsi ka jawab do. Bolo main khud yaad rakhungi, user ko save karne ko mat bolo.")
+        j = mind(URDU_SYSTEM, "USER KA SAWAL: " + text + "\nBolo main khud yaad rakhungi 10 saal tak.")
         if j:
             bot.reply_to(m, j)
         save_chat(chat, text, j)
         return
-
-    # 8. PAIR LIVE - LEKIN PRICE NAHI MANGA - TO THORA DETAIL
     if is_pair or is_price:
         live = live_market(text)
         net = net_search(text)
-        j = mind(URDU_SYSTEM, "USER KA SAWAL: " + text + "\nLive:\n" + live + "\nNet:\n" + net[:3000] + "\nIsi ka jawab do, topic mat badlo.")
+        j = mind(URDU_SYSTEM, "USER KA SAWAL: " + text + "\nLive:\n" + live + "\nNet:\n" + net[:3000] + "\nMemory:\n" + mem[:3000])
         if j:
             bot.reply_to(m, j)
         save_chat(chat, text, j)
         return
-
-    # 9. LAST - NORMAL
-    j = mind(URDU_SYSTEM, "USER KA SAWAL: " + text + "\nIsi ka jawab do, topic mat badlo.")
+    j = mind(URDU_SYSTEM, "USER KA SAWAL: " + text + "\nMemory:\n" + mem[:6000])
     if j:
         bot.reply_to(m, j)
     save_chat(chat, text, j)
