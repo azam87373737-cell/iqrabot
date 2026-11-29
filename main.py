@@ -9,7 +9,7 @@ def run_web():
 threading.Thread(target=run_web, daemon=True).start()
 try:
     import fitz
-    print("FITZ OK - PDF PARH SAKTI HU", flush=True)
+    print("FITZ OK", flush=True)
 except Exception as e:
     fitz = None
     print("FITZ FAIL: " + str(e), flush=True)
@@ -22,15 +22,13 @@ print(f"GITHUB_REPO: {GITHUB_REPO} | TOKEN: {'YES' if GITHUB_TOKEN else 'NO'}", 
 
 def F(n):
     return os.path.join(DATA_DIR, n)
-
 TOKEN = os.environ.get("BOT_TOKEN", "").strip().replace(" ", "").replace("\n", "").replace("\r", "").replace('"', "").replace("'", "")
 GROQ_KEY = os.environ.get("GROQ_KEY", "").strip().replace(" ", "").replace("\n", "").replace("\r", "").replace('"', "").replace("'", "")
 if not TOKEN or ":" not in TOKEN:
     raise SystemExit("TOKEN GALAT")
 bot = telebot.TeleBot(TOKEN)
 
-# ===== DIMAGH WALA SYSTEM - RATTA NAHI =====
-URDU_SYSTEM = "You are IQRA from Pakistan, jaise Meta AI hai. Sirf saaf Roman Urdu me baat karo, sirf 'tum' bolo, kabhi 'aap', 'aapko' mat bolo. Punjabi bilkul mat bolo. Tum internet pe kuch bhi dhoond sakti ho - book, movie, series, price, website, PDF, trading - sab. Tum PDF parh sakti ho, website khol sakti ho, book dhoond ke parh sakti ho. Kabhi mat bolo ke me nahi kar sakti, me PDF nahi parh sakti, me link nahi khol sakti. User ne jo pucha hai usi ka jawab do, apne mind se mat banao, internet se dhoond ke laayi hui cheez se jawab do. Purani baatein 4-5 msg pehle wali bhi yaad rakho. Jab user kahe yaad rakho to khud yaad rakho. Trading me master ho - RSI, MACD, MA, Support, Resistance, Entry, SL, TP sab janti ho. Books se jo seekha hai usko trading me use karo. Dost jaisa baat karo, ratta hua jawab mat do. Live price jo diya hai wahi sach hai."
+URDU_SYSTEM = "You are IQRA from Pakistan, jaise Meta AI hai. Sirf saaf Roman Urdu me baat karo, sirf 'tum' bolo, kabhi 'aap' mat bolo. Punjabi mat bolo. Tum internet pe kuch bhi dhoond sakti ho. Tum PDF parh sakti ho, website khol sakti ho, book dhoond ke parh sakti ho. Kabhi mat bolo ke me nahi kar sakti. User ne jo pucha usi ka jawab do. SAB SE ZAROORI: Agar user ne sirf PRICE puchi hai to SIRF PRICE do - Entry, SL, TP, RSI, MACD kuch mat do. Agar user ne TRADE manga hai tabhi Entry, SL, TP do. Agar user ne ANALYSIS manga hai tabhi Order Block, Old Data, Market Behave, Structure, Liquidity do. Apne mind se trade mat do. Purani baatein yaad rakho. Trading me master ho. Dost jaisa baat karo, ratta mat maro. Live price jo diya hai wahi sach hai."
 
 def github_save(n, d):
     if not GITHUB_TOKEN or not GITHUB_REPO:
@@ -103,7 +101,7 @@ def get_full_memory():
     chat = load("chat.json", [])
     yaad = load("yaad.json", [])
     books = load("books.json", [])
-    out = "=== HAMARI PURANI BAATEIN - PEHLE SE AB TAK ===\n"
+    out = "=== HAMARI PURANI BAATEIN ===\n"
     if len(chat) > 30:
         for c in chat[:10]:
             out += "PEHLA: User: " + str(c.get("user","")) + " | IQRA: " + str(c.get("iqra",""))[:300] + "\n"
@@ -117,7 +115,7 @@ def get_full_memory():
     for y in yaad[-30:]:
         if isinstance(y, dict):
             out += str(y.get("baat",""))[:600] + "\n"
-    out += "\n=== BOOKS JO PARHI HAIN - TRADING ME INKA USE KARO ===\n"
+    out += "\n=== BOOKS ===\n"
     for b in books:
         out += "BOOK: " + str(b.get("name","")) + " | " + str(b.get("summary",""))[:1200] + "\n"
     return out, chat, yaad, books
@@ -136,7 +134,6 @@ def mind(system, user, max_tokens=2500):
             continue
     return "GROQ SE JAWAB NAHI AAYA"
 
-# ===== INTERNET - KISI BHI WEBSITE PE JAO - CAPTCHA NAHI =====
 def net_search(sawal):
     try:
         q = urllib.parse.quote(sawal)
@@ -172,14 +169,12 @@ def website_parho(text):
         if not urls:
             return ""
         url = urls[0].strip(".,)")
-        print("WEBSITE KHOL RAHI HU: " + url, flush=True)
         try:
             r = requests.get("https://r.jina.ai/" + url, headers={"User-Agent": "Mozilla/5.0"}, timeout=30)
             if r.status_code == 200 and len(r.text) > 200 and "CAPTCHA" not in r.text:
-                print("JINA SE MIL GAYA LEN: " + str(len(r.text)), flush=True)
                 return r.text[:12000]
-        except Exception as e:
-            print("JINA FAIL: " + str(e), flush=True)
+        except:
+            pass
         r = requests.get(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}, timeout=25)
         txt = re.sub(r"<script.*?</script>", " ", r.text, flags=re.DOTALL | re.IGNORECASE)
         txt = re.sub(r"<style.*?</style>", " ", txt, flags=re.DOTALL | re.IGNORECASE)
@@ -193,7 +188,6 @@ def website_parho(text):
 
 def pdf_url_se_parho(url):
     try:
-        print("PDF DOWNLOAD: " + url, flush=True)
         r = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=30)
         if r.status_code != 200:
             return ""
@@ -276,6 +270,8 @@ def pair_nikalo(text):
     if "silver" in t or "chandi" in t:
         return "silver", "XAGUSD", "XAGUSD=X"
     if "eurusd" in t:
+        return "eurusd", "EURUSD", "EURUSD=X"
+    if "eur" in t and "usd" in t:
         return "eurusd", "EURUSD", "EURUSD=X"
     if "gbpusd" in t:
         return "gbpusd", "GBPUSD", "GBPUSD=X"
@@ -361,66 +357,96 @@ def live_market(text):
         out += "FINAL LIVE: " + str(prices[0]) + " | Sab: " + str(prices) + "\n"
     return out
 
-def full_analysis(text):
+def get_candles(symbol, interval, limit):
+    try:
+        r = requests.get(f"https://api.binance.us/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}", timeout=15)
+        if r.status_code == 200:
+            return r.json()
+    except:
+        pass
+    return []
+
+# ===== TRADING MASTER - ORDER BLOCK + OLD DATA + MARKET BEHAVE =====
+def trading_master_analysis(text):
     coin, bin_sym, yahoo = pair_nikalo(text)
     if not coin:
         return "", ""
-    out = "ANALYSIS FOR " + coin.upper() + " - TRADING MASTER\n"
-    closes = []
-    highs = []
-    lows = []
-    try:
-        r = requests.get("https://api.binance.us/api/v3/klines?symbol=" + bin_sym + "&interval=1h&limit=100", timeout=15)
-        if r.status_code == 200:
-            data = r.json()
-            for k in data:
-                closes.append(float(k[4]))
-                highs.append(float(k[2]))
-                lows.append(float(k[3]))
-            out += "1H LAST 20:\n"
-            for k in data[-20:]:
-                dt = datetime.datetime.fromtimestamp(int(k[0]) / 1000).strftime("%d %H:%M")
-                out += dt + " O:" + str(k[1]) + " H:" + str(k[2]) + " L:" + str(k[3]) + " C:" + str(k[4]) + " V:" + str(k[5]) + "\n"
-        r2 = requests.get("https://api.binance.us/api/v3/klines?symbol=" + bin_sym + "&interval=15m&limit=50", timeout=15)
-        if r2.status_code == 200:
-            out += "15M LAST 20:\n"
-            for k in r2.json()[-20:]:
-                dt = datetime.datetime.fromtimestamp(int(k[0]) / 1000).strftime("%d %H:%M")
-                out += dt + " C:" + str(k[4]) + " H:" + str(k[2]) + " L:" + str(k[3]) + "\n"
-    except Exception as e:
-        out += "ERR " + str(e) + "\n"
-    calc = ""
-    if len(closes) > 20:
-        try:
-            gains = 0
-            losses = 0
-            for i in range(len(closes)-14, len(closes)):
-                diff = closes[i] - closes[i-1]
-                if diff > 0:
-                    gains += diff
-                else:
-                    losses += -diff
-            avg_gain = gains / 14
-            avg_loss = losses / 14
-            if avg_loss == 0:
-                rsi = 100
-            else:
-                rs = avg_gain / avg_loss
-                rsi = 100 - (100 / (1 + rs))
-            ma20 = sum(closes[-20:]) / 20
-            ma50 = sum(closes[-50:]) / 50 if len(closes) >= 50 else ma20
-            # MACD
-            ema12 = sum(closes[-12:]) / 12
-            ema26 = sum(closes[-26:]) / 26
-            macd = ema12 - ema26
-            support = min(lows[-20:])
-            resistance = max(highs[-20:])
-            last = closes[-1]
-            trend = "UP" if last > ma20 > ma50 else "DOWN" if last < ma20 < ma50 else "SIDEWAYS"
-            calc = f"LAST: {last} | MA20: {ma20:.2f} | MA50: {ma50:.2f} | RSI14: {rsi:.1f} | MACD: {macd:.2f} | SUPPORT: {support} | RESISTANCE: {resistance} | TREND: {trend}"
-            out += calc + "\n"
-        except Exception as e:
-            calc = "CALC ERR " + str(e)
+    daily = get_candles(bin_sym, "1d", 100)
+    h4 = get_candles(bin_sym, "4h", 100)
+    h1 = get_candles(bin_sym, "1h", 100)
+    if not daily or not h1:
+        return "", ""
+    def calc_candles(data):
+        closes = [float(k[4]) for k in data]
+        highs = [float(k[2]) for k in data]
+        lows = [float(k[3]) for k in data]
+        return closes, highs, lows
+    d_close, d_high, d_low = calc_candles(daily)
+    h4_close, h4_high, h4_low = calc_candles(h4)
+    h1_close, h1_high, h1_low = calc_candles(h1)
+    last = d_close[-1]
+    bullish_ob = []
+    bearish_ob = []
+    for i in range(max(0, len(h1)-10), len(h1)-1):
+        o = float(h1[i][1]); c = float(h1[i][4]); h = float(h1[i][2]); l = float(h1[i][3])
+        next_c = float(h1[i+1][4])
+        if c < o and next_c > c * 1.002:
+            bullish_ob.append(f"Bullish OB: {l:.2f} - {h:.2f} | {datetime.datetime.fromtimestamp(int(h1[i][0])/1000).strftime('%d %H:%M')}")
+        if c > o and next_c < c * 0.998:
+            bearish_ob.append(f"Bearish OB: {l:.2f} - {h:.2f} | {datetime.datetime.fromtimestamp(int(h1[i][0])/1000).strftime('%d %H:%M')}")
+    bullish_ob = bullish_ob[-3:]
+    bearish_ob = bearish_ob[-3:]
+    last_high = max(h1_high[-20:])
+    last_low = min(h1_low[-20:])
+    prev_high = max(h1_high[-40:-20]) if len(h1_high) >= 40 else last_high
+    prev_low = min(h1_low[-40:-20]) if len(h1_low) >= 40 else last_low
+    if last > last_high:
+        structure = "BOS UP - Market ne upar ka high toda hai - Buyers strong hain"
+    elif last < last_low:
+        structure = "BOS DOWN - Market ne neeche ka low toda hai - Sellers strong hain"
+    elif last > prev_high and last < last_high:
+        structure = "CHOCH - Trend badal raha hai"
+    else:
+        structure = "RANGE - Market ek hi jagah ghoom rahi hai - Wait karo"
+    up_days = sum(1 for i in range(1, len(d_close)) if d_close[i] > d_close[i-1])
+    down_days = 100 - up_days
+    avg_range = sum([h - l for h, l in zip(d_high[-20:], d_low[-20:])]) / 20
+    liquidity_up = max(d_high[-20:])
+    liquidity_down = min(d_low[-20:])
+    gains = 0; losses = 0
+    for i in range(len(d_close)-14, len(d_close)):
+        diff = d_close[i] - d_close[i-1]
+        if diff > 0:
+            gains += diff
+        else:
+            losses += -diff
+    avg_gain = gains / 14; avg_loss = losses / 14
+    rsi = 100 if avg_loss == 0 else 100 - (100 / (1 + (avg_gain / avg_loss)))
+    ma20 = sum(d_close[-20:]) / 20
+    ma50 = sum(d_close[-50:]) / 50
+    ema12 = sum(d_close[-12:]) / 12; ema26 = sum(d_close[-26:]) / 26
+    macd = ema12 - ema26
+    support = min(d_low[-20:]); resistance = max(d_high[-20:])
+    out = f"""TRADING MASTER - {coin.upper()}
+LAST: {last}
+=== 1. MARKET BEHAVE - OLD DATA 100 DIN ===
+Pichle 100 din: {up_days} din upar, {down_days} din neeche
+Avg Daily Range: {avg_range:.2f}
+=== 2. MARKET STRUCTURE ===
+{structure}
+Last High: {last_high} | Last Low: {last_low}
+=== 3. ORDER BLOCK ===
+Bullish OB (Buyers):
+{chr(10).join(bullish_ob) if bullish_ob else 'Koi fresh bullish OB nahi'}
+Bearish OB (Sellers):
+{chr(10).join(bearish_ob) if bearish_ob else 'Koi fresh bearish OB nahi'}
+=== 4. LIQUIDITY ===
+Upar Liquidity: {liquidity_up} | Neeche Liquidity: {liquidity_down}
+=== 5. INDICATORS ===
+RSI14: {rsi:.1f} | MACD: {macd:.2f} | MA20: {ma20:.2f} | MA50: {ma50:.2f}
+Support: {support} | Resistance: {resistance}
+"""
+    calc = f"LAST: {last} | RSI: {rsi:.1f} | MACD: {macd:.2f} | MA20: {ma20:.2f} | MA50: {ma50:.2f} | SUPPORT: {support} | RESISTANCE: {resistance} | STRUCTURE: {structure} | BULLISH OB: {bullish_ob} | BEARISH OB: {bearish_ob}"
     return out, calc
 
 def data_download(text):
@@ -436,20 +462,15 @@ def data_download(text):
             interval = "1d"
     else:
         if total_min <= 60:
-            interval = "1m"
-            div = 1
+            interval = "1m"; div = 1
         elif total_min <= 300:
-            interval = "5m"
-            div = 5
+            interval = "5m"; div = 5
         elif total_min <= 1440:
-            interval = "15m"
-            div = 15
+            interval = "15m"; div = 15
         elif total_min <= 7 * 1440:
-            interval = "1h"
-            div = 60
+            interval = "1h"; div = 60
         else:
-            interval = "1d"
-            div = 1440
+            interval = "1d"; div = 1440
     limit = int(total_min / div)
     if limit < 1:
         limit = 1
@@ -527,7 +548,7 @@ threading.Thread(target=nazar_loop, daemon=True).start()
 @bot.message_handler(commands=['start'])
 def start(m):
     chat = load("chat.json", [])
-    j = mind(URDU_SYSTEM, "USER KA SAWAL: start - Bolo me PDF, website, book, trading sab kar sakti hu, jaise Meta AI karta hai.")
+    j = mind(URDU_SYSTEM, "USER KA SAWAL: start - Bolo me PDF, website, book, trading sab kar sakti hu.")
     if j:
         bot.reply_to(m, j)
     save_chat(chat, "/start", j)
@@ -550,20 +571,15 @@ def pdf_parho(m):
             if len(txt) > 15000:
                 break
         doc.close()
-        print(f"PDF READ OK: {m.document.file_name} LEN: {len(txt)}", flush=True)
         mem, _, _, _ = get_full_memory()
         j = mind(URDU_SYSTEM, "USER KA SAWAL: Is book ko parho aur yaad karo: " + m.document.file_name + "\nBOOK TEXT:\n" + txt[:12000] + "\nMemory:\n" + mem[:2000] + "\nIs book ka pura summary do, trading ke liye kya seekha, sab yaad rakho.")
         if j:
             book_save(m.document.file_name, j, txt)
             yaad_save("BOOK PARHI: " + m.document.file_name + " - " + j[:1000])
             bot.reply_to(m, j)
-        else:
-            bot.reply_to(m, "PDF parh li, lekin summary nahi bana, dobara bhejo.")
     except Exception as e:
-        print("PDF FAIL: " + str(e), flush=True)
         bot.reply_to(m, "PDF me masla aaya: " + str(e) + " - Dobara bhejo.")
 
-# ===== NAYA DIMAGH - KOI RATTA NAHI - JO BOLO GE WAHI KAREGI =====
 @bot.message_handler(func=lambda m: True)
 def har_baat(m):
     if not m.text:
@@ -574,20 +590,20 @@ def har_baat(m):
         bot.send_chat_action(m.chat.id, 'typing')
     except:
         pass
-
-    # 1. Pehle dimagh se socho - kya dhoondna hai?
     soch_prompt = f"""Tum IQRA ho. User ne ye bola: "{text}"
+SAB SE ZAROORI RULE:
+- Agar user ne sirf PRICE puchi hai - jaise 'Eur USD price', 'Gold price' - to TYPE: price likho - TRADE MAT DO!
+- Agar user ne TRADE manga hai - jaise 'trade do', 'entry do', 'signal do' - tabhi TYPE: trade likho!
+- Agar user ne ANALYSIS manga hai - jaise 'analysis karo', 'order block dekho', 'market kaisa hai' - tabhi TYPE: analysis likho!
+- Agar user ne DATA manga hai to TYPE: data likho!
+- Agar user ne BOOK manga hai to TYPE: book likho!
+- Agar user ne MOVIE / SERIES puchi hai to TYPE: movie likho!
+- Agar link bheja hai to TYPE: website likho!
+- Agar sirf baat hai to TYPE: baat likho!
 Sirf is format me jawab do:
-SEARCH: <jo internet pe dhoondna hai> | TYPE: <book / movie / series / price / trade / website / data / nazar / yaad / baat>
+SEARCH: <jo dhoondna hai> | TYPE: <price / trade / analysis / book / movie / data / website / yaad / baat>
 Agar internet ki zaroorat nahi to SEARCH: NO likho.
-Agar purani baat yaad karni hai to SEARCH: MEMORY likho.
-Example:
-User: Technical Analysis book dekho -> SEARCH: Technical Analysis book pdf summary | TYPE: book
-User: Pushpa 2 movie kaisi hai -> SEARCH: Pushpa 2 movie story review | TYPE: movie
-User: Mera naam kya hai -> SEARCH: MEMORY | TYPE: yaad
-User: Hi kaisi ho -> SEARCH: NO | TYPE: baat
-User: Gold pe trade do -> SEARCH: Gold trading analysis today | TYPE: trade
-User: https://en.wikipedia.org/wiki/Trading -> SEARCH: WEBSITE | TYPE: website
+Agar purani baat hai to SEARCH: MEMORY likho.
 """
     soch = mind(URDU_SYSTEM, soch_prompt, max_tokens=300)
     print("SOCH: " + str(soch), flush=True)
@@ -603,19 +619,19 @@ User: https://en.wikipedia.org/wiki/Trading -> SEARCH: WEBSITE | TYPE: website
             search_type = soch.split("TYPE:")[1].strip().lower()
         except:
             search_type = "baat"
-
     net_data = ""
     web_data = ""
     pdf_data = ""
-    book_info = ""
     live = ""
     analysis = ""
     calc = ""
     fname = None
     info = ""
-
-    # 2. Agar dhoondna hai to bolo - Dhoond rahi hu...
-    if search_query and search_query.upper() not in ["NO", "MEMORY", "NONE", ""]:
+    # PRICE = SIRF PRICE - KOI TRADE NAHI
+    if search_type == "price":
+        live = live_market(text)
+        net_data = f"SIRF PRICE CHAHIYE - TRADE MAT DO. LIVE: {live}"
+    elif search_query and search_query.upper() not in ["NO", "MEMORY", "NONE", ""]:
         try:
             bot.reply_to(m, "Haan, dhoond rahi hu... thora wait karo...")
         except:
@@ -629,9 +645,9 @@ User: https://en.wikipedia.org/wiki/Trading -> SEARCH: WEBSITE | TYPE: website
         elif search_type == "book":
             book_info, pdf_data = book_dhoondo(search_query)
             net_data = book_info
-        elif search_type == "trade" or search_type == "price":
+        elif search_type == "trade" or search_type == "analysis":
             live = live_market(text)
-            analysis, calc = full_analysis(text) if pair_nikalo(text)[0] else ("", "")
+            analysis, calc = trading_master_analysis(text)
             net_data = net_search(search_query)
         elif search_type == "data":
             total_min, label, candle = parse_request(text)
@@ -663,11 +679,9 @@ User: https://en.wikipedia.org/wiki/Trading -> SEARCH: WEBSITE | TYPE: website
                 bot.send_message(m.chat.id, "Mil gayi, parh rahi hu...")
         except:
             pass
-
-    # 3. Final jawab - memory + dhoonda hua sab mila ke - dimagh se
     final_prompt = f"""USER NE BOLA: {text}
-TUMNE SOCHA: {soch}
-HAMARI PURANI BAATEIN - 4-5 MSG PEHLE WALI BHI YAAD RAKHO:
+TUMNE SOCHA: {soch} - TYPE: {search_type}
+HAMARI PURANI BAATEIN:
 {mem[:7000]}
 INTERNET SE DHOOND KE LAAYI:
 {net_data[:7000]}
@@ -675,22 +689,21 @@ WEBSITE SE PARHA:
 {web_data[:7000]}
 BOOK / PDF SE PARHA:
 {pdf_data[:7000]}
-LIVE MARKET / TRADING MASTER DATA:
+LIVE MARKET / TRADING MASTER:
 {live}
 {analysis}
 {calc}
 DATA FILE: {info}
 AB KAAM:
-- User ne jo pucha usi ka jawab do, apne mind se mat banao.
-- Agar book dhoondi hai to uska summary do aur yaad rakho.
-- Agar movie / series puchi hai to story, review do.
-- Agar trade puchi hai to Entry, SL, TP, Reason do - RSI, MACD, MA, Support, Resistance se - Books se jo seekha hai usko bhi use karo - Trading Master jaisa jawab do.
-- Agar data manga hai to file ka zikr karo.
-- Agar purani baat puchi hai to memory se sahi jawab do.
+- Agar TYPE price hai to SIRF PRICE DO - Entry, SL, TP, RSI, MACD kuch mat do!
+- Agar TYPE trade hai to Entry, SL, TP, Reason do - Order Block, Old Data, Market Behave se!
+- Agar TYPE analysis hai to PURA TRADING MASTER DO - Order Block, Old Data 100 Din, Market Behave, Structure BOS/CHOCH, Liquidity, RSI, MACD, MA, Support, Resistance - Phir Entry / SL / TP!
+- Agar TYPE book hai to uska summary do aur yaad rakho.
+- Agar TYPE movie hai to story, review do.
+- Agar purani baat hai to memory se jawab do.
 - Kabhi mat bolo ke me nahi kar sakti.
 - Sirf 'tum' bolo, kabhi 'aap' mat bolo.
-- Dost jaisa short, saaf Roman Urdu me jawab do. Ratta hua jawab mat do.
-- Agar user ne kaha yaad rakho to batao ke yaad rakh li.
+- Dost jaisa short, saaf Roman Urdu me jawab do. Ratta mat maro.
 """
     j = mind(URDU_SYSTEM, final_prompt, max_tokens=2500)
     if j:
@@ -698,7 +711,7 @@ AB KAAM:
         save_chat(chat, text, j)
         if search_type == "book" and len(pdf_data) > 200:
             book_save(text, j, pdf_data)
-        if "yaad rakho" in text.lower() or search_type == "yaad":
+        if "yaad rakho" in text.lower():
             yaad_save(text + " - " + j[:500])
         if fname:
             try:
