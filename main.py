@@ -9,15 +9,15 @@ def run_web():
 threading.Thread(target=run_web, daemon=True).start()
 try:
     import fitz
-except:
+    print("FITZ OK - PDF PARH SAKTI HU", flush=True)
+except Exception as e:
     fitz = None
+    print("FITZ FAIL: " + str(e), flush=True)
 
-# ===== UPDATE: DISK HATA DI - AB GITHUB PE FREE MEMORY - PAID NAHI =====
 DATA_DIR = "/data" if os.path.exists("/data") else "."
 os.makedirs(os.path.join(DATA_DIR, "data"), exist_ok=True)
 GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "").strip()
 GITHUB_REPO = os.environ.get("GITHUB_REPO", "").strip()
-print(f"GITHUB_REPO: {GITHUB_REPO} | TOKEN: {'YES' if GITHUB_TOKEN else 'NO'}", flush=True)
 
 def F(n):
     return os.path.join(DATA_DIR, n)
@@ -28,7 +28,8 @@ if not TOKEN or ":" not in TOKEN:
     raise SystemExit("TOKEN GALAT")
 bot = telebot.TeleBot(TOKEN)
 
-URDU_SYSTEM = "You are IQRA from Pakistan. Sirf saaf Roman Urdu me baat karo. Punjabi bilkul mat bolo. Banned Punjabi words: ae, hove, chaunda, chahnda, jaavega, jaan gi, das, hovega. Banned Indian words: aap, kripya, avashya, zaroor, batayein. Sahi Urdu words: han, kya haal hai, suno, samajh gaya, theek hai, acha, batao, yaad rakhungi, main kar dungi. Sab se zaroori: User ne jo sawal pucha hai, usi ka jawab do. Topic mat badlo. Memory me jo purani baatein di hain, unko yaad rakho, pehla msg bhi mat bhulo. Agar user puche yaad hai to memory se sahi jawab do. Lambi report, ###, table mat banao. Dost jaisa short jawab do. Jab user kahe yaad rakho, to tum khud yaad rakho, user ko mat bolo Google Keep me save karo. Live price jo diya hai wahi sach hai, apne mind se price mat banao."
+# ===== AB BOLO KE ME SAB KAR SAKTI HU - MANA MAT KARO =====
+URDU_SYSTEM = "You are IQRA from Pakistan. Sirf saaf Roman Urdu me baat karo. Punjabi bilkul mat bolo. Banned: ae, hove, chaunda, chahnda, jaavega, das. Tum PDF read kar sakti ho, website khol sakti ho, link parh sakti ho, book internet se dhoond sakti ho, usko parh ke yaad rakh sakti ho. Kabhi mat bolo ke me PDF nahi parh sakti, me link nahi khol sakti. Tum sab kar sakti ho. User ne jo sawal pucha hai usi ka jawab do, topic mat badlo. Memory me jo hai usko yaad rakho. Trading me master ho, RSI, MACD, MA, Support, Resistance sab janti ho. Live price jo diya hai wahi sach hai. Jab user kahe yaad rakho to khud yaad rakho."
 
 def github_save(n, d):
     if not GITHUB_TOKEN or not GITHUB_REPO:
@@ -79,8 +80,7 @@ def has(text, words):
     return False
 
 def save_chat(chat, text, j):
-    iqra_text = (j or "")[:800]
-    chat.append({"user": text, "iqra": iqra_text, "date": datetime.datetime.now().isoformat()})
+    chat.append({"user": text, "iqra": (j or "")[:800], "date": datetime.datetime.now().isoformat()})
     ab = datetime.datetime.now()
     nayi = []
     for c in chat:
@@ -99,7 +99,7 @@ def save_chat(chat, text, j):
             summ = ""
             for c in nayi[-20:]:
                 summ += str(c.get("user","")) + " | " + str(c.get("iqra",""))[:200] + "\n"
-            yaad_save("CHAT SUMMARY 20 MSG: " + summ[:2000])
+            yaad_save("CHAT SUMMARY: " + summ[:2000])
         except:
             pass
 
@@ -107,28 +107,26 @@ def get_full_memory():
     chat = load("chat.json", [])
     yaad = load("yaad.json", [])
     books = load("books.json", [])
-    out = "=== HAMARI PURANI BAATEIN - PEHLE SE LE KE AB TAK ===\n"
+    out = "=== PURANI BAATEIN ===\n"
     if len(chat) > 30:
         for c in chat[:10]:
             out += "PEHLA: User: " + str(c.get("user","")) + " | IQRA: " + str(c.get("iqra",""))[:300] + "\n"
-        out += "... beech ki baatein summary me hain ...\n"
+        out += "... beech summary me ...\n"
         for c in chat[-20:]:
             out += "User: " + str(c.get("user","")) + " | IQRA: " + str(c.get("iqra",""))[:300] + "\n"
     else:
         for c in chat:
             out += "User: " + str(c.get("user","")) + " | IQRA: " + str(c.get("iqra",""))[:300] + "\n"
-    out += "\n=== YAAD KI HUI BAATEIN ===\n"
+    out += "\n=== YAAD ===\n"
     for y in yaad[-30:]:
         if isinstance(y, dict):
             out += str(y.get("baat",""))[:600] + "\n"
-        else:
-            out += str(y)[:600] + "\n"
     out += "\n=== BOOKS ===\n"
     for b in books:
-        out += "BOOK: " + str(b.get("name","")) + " | " + str(b.get("summary",""))[:1000] + "\n"
+        out += "BOOK: " + str(b.get("name","")) + " | " + str(b.get("summary",""))[:1200] + "\n"
     return out, chat, yaad, books
 
-def mind(system, user, max_tokens=2000):
+def mind(system, user, max_tokens=2500):
     if not GROQ_KEY:
         return "GROQ_KEY NAHI HAI"
     for model in ["openai/gpt-oss-120b", "llama-3.1-8b-instant", "openai/gpt-oss-20b"]:
@@ -138,8 +136,6 @@ def mind(system, user, max_tokens=2000):
                 headers={"Authorization": "Bearer " + GROQ_KEY.strip(), "Content-Type": "application/json"}, timeout=90)
             if r.status_code == 200:
                 return r.json()["choices"][0]["message"]["content"]
-            if "Invalid API Key" in r.text:
-                return "GROQ KEY GALAT HAI"
         except:
             continue
     return "GROQ SE JAWAB NAHI AAYA"
@@ -150,22 +146,73 @@ def net_search(sawal):
         r = requests.get("https://html.duckduckgo.com/html/?q=" + q, headers={"User-Agent": "Mozilla/5.0"}, timeout=15)
         text = re.sub(r"<[^>]+>", " ", r.text)
         text = re.sub(r"\s+", " ", text)
-        return text[:6000]
+        return text[:8000]
     except:
         return ""
 
+# ===== WEBSITE / LINK - REAL ME KHOL KE PARHO =====
 def website_parho(text):
     try:
         urls = re.findall(r"https?://[^\s]+", text)
         if not urls:
             return ""
-        url = urls[0]
-        r = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=20)
-        txt = re.sub(r"<[^>]+>", " ", r.text)
+        url = urls[0].strip(".,)")
+        print("WEBSITE KHOL RAHI HU: " + url, flush=True)
+        r = requests.get(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}, timeout=25)
+        print("WEBSITE STATUS: " + str(r.status_code) + " LEN: " + str(len(r.text)), flush=True)
+        txt = re.sub(r"<script.*?</script>", " ", r.text, flags=re.DOTALL | re.IGNORECASE)
+        txt = re.sub(r"<style.*?</style>", " ", txt, flags=re.DOTALL | re.IGNORECASE)
+        txt = re.sub(r"<[^>]+>", " ", txt)
         txt = re.sub(r"\s+", " ", txt)
-        return txt[:8000]
+        return txt[:12000]
+    except Exception as e:
+        print("WEBSITE FAIL: " + str(e), flush=True)
+        return "WEBSITE FAIL: " + str(e)
+
+# ===== PDF DOWNLOAD KAR KE PARHO - LINK SE BHI, FILE SE BHI =====
+def pdf_url_se_parho(url):
+    try:
+        print("PDF DOWNLOAD: " + url, flush=True)
+        r = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=30)
+        if r.status_code != 200:
+            return ""
+        path = os.path.join(DATA_DIR, "temp2.pdf")
+        open(path, "wb").write(r.content)
+        if fitz is None:
+            return "FITZ NAHI HAI - requirements me PyMuPDF dalo"
+        doc = fitz.open(path)
+        txt = ""
+        for p in doc:
+            txt += p.get_text() + "\n"
+            if len(txt) > 15000:
+                break
+        doc.close()
+        return txt[:15000]
+    except Exception as e:
+        return "PDF FAIL: " + str(e)
+
+# ===== BOOK KHUD DHOONDO - INTERNET SE =====
+def book_dhoondo(book_name):
+    # 1. Google Books / OpenLibrary se info
+    info = net_search(book_name + " book summary pdf")
+    # 2. PDF link dhoondo
+    pdf_text = ""
+    try:
+        q = urllib.parse.quote(book_name + " filetype:pdf")
+        r = requests.get("https://html.duckduckgo.com/html/?q=" + q, headers={"User-Agent": "Mozilla/5.0"}, timeout=15)
+        links = re.findall(r"uddg=([^&]+)", r.text)
+        for l in links[:3]:
+            try:
+                u = urllib.parse.unquote(l)
+                if ".pdf" in u.lower():
+                    pdf_text = pdf_url_se_parho(u)
+                    if len(pdf_text) > 500:
+                        break
+            except:
+                continue
     except:
-        return ""
+        pass
+    return info, pdf_text
 
 def parse_request(text):
     t = text.lower()
@@ -242,7 +289,7 @@ def live_market(text):
         if r.status_code == 200 and len(r.json()) > 0:
             p = float(r.json()[-1][4])
             prices.append(p)
-            out += "BINANCE 1m CLOSE: " + str(p) + "\n"
+            out += "BINANCE 1m: " + str(p) + "\n"
     except:
         pass
     try:
@@ -278,7 +325,7 @@ def live_market(text):
             if r.status_code == 200:
                 p = float(r.json()["pax-gold"]["usd"])
                 prices.append(p)
-                out += "PAXG COINGECKO: " + str(p) + "\n"
+                out += "PAXG: " + str(p) + "\n"
         except:
             pass
     try:
@@ -293,7 +340,7 @@ def live_market(text):
     except:
         pass
     if prices:
-        out += "FINAL LIVE PRICE: " + str(prices[0]) + " | Sab sources: " + str(prices) + "\n"
+        out += "FINAL LIVE: " + str(prices[0]) + " | Sab: " + str(prices) + "\n"
     return out
 
 def full_analysis(text):
@@ -362,14 +409,8 @@ def data_download(text):
     filename = os.path.join(DATA_DIR, "data", coin.upper() + "_" + label + "_" + (candle or "auto") + ".csv")
     if candle:
         interval = candle
-        if interval == "5m":
-            div = 5
-        elif interval == "15m":
-            div = 15
-        elif interval == "1h":
-            div = 60
-        else:
-            div = 1440
+        div = 5 if interval == "5m" else 15 if interval == "15m" else 60 if interval == "1h" else 1440
+        if interval not in ["5m", "15m", "1h"]:
             interval = "1d"
     else:
         if total_min <= 60:
@@ -449,15 +490,11 @@ def nazar_loop():
         try:
             watch = load("watch.json", [])
             for w in watch:
-                pair_text = w.get("pair", "")
-                owner = w.get("owner", "")
-                if not pair_text or not owner:
-                    continue
-                live = live_market(pair_text)
-                j = mind(URDU_SYSTEM, pair_text + " | Live: " + live + " | Agar kuch khas hai to batao, warna sirf OK likho.")
+                live = live_market(w.get("pair", ""))
+                j = mind(URDU_SYSTEM, w.get("pair", "") + " | Live: " + live + " | Agar kuch khas hai to batao, warna sirf OK likho.")
                 if j and j.strip().lower() != "ok" and len(j) > 20:
                     try:
-                        bot.send_message(owner, j)
+                        bot.send_message(w.get("owner", ""), j)
                     except:
                         pass
             time.sleep(1800)
@@ -468,32 +505,42 @@ threading.Thread(target=nazar_loop, daemon=True).start()
 @bot.message_handler(commands=['start'])
 def start(m):
     chat = load("chat.json", [])
-    j = mind(URDU_SYSTEM, "USER KA SAWAL: start")
+    j = mind(URDU_SYSTEM, "USER KA SAWAL: start - Bolo me PDF, website, book sab parh sakti hu.")
     if j:
         bot.reply_to(m, j)
     save_chat(chat, "/start", j)
 
+# ===== PDF FILE AAYE TO - REAL ME PARHO =====
 @bot.message_handler(content_types=['document'])
 def pdf_parho(m):
     try:
+        bot.reply_to(m, "Han, mil gayi PDF, parh rahi hu, thora wait karo...")
         fi = bot.get_file(m.document.file_id)
         data = bot.download_file(fi.file_path)
-        open(os.path.join(DATA_DIR, "temp.pdf"), "wb").write(data)
-        doc = fitz.open(os.path.join(DATA_DIR, "temp.pdf"))
+        path = os.path.join(DATA_DIR, "temp.pdf")
+        open(path, "wb").write(data)
+        if fitz is None:
+            bot.reply_to(m, "PyMuPDF install nahi hai, requirements me PyMuPDF dalo phir dobara bhejo.")
+            return
+        doc = fitz.open(path)
         txt = ""
         for p in doc:
             txt += p.get_text() + "\n"
+            if len(txt) > 15000:
+                break
         doc.close()
+        print(f"PDF READ OK: {m.document.file_name} LEN: {len(txt)}", flush=True)
         mem, _, _, _ = get_full_memory()
-        j = mind(URDU_SYSTEM, "USER KA SAWAL: Is book ko parho aur yaad karo: " + m.document.file_name + "\n" + txt[:12000] + "\nMemory:\n" + mem[:3000])
+        j = mind(URDU_SYSTEM, "USER KA SAWAL: Is book ko parho aur yaad karo: " + m.document.file_name + "\nBOOK TEXT:\n" + txt[:12000] + "\nMemory:\n" + mem[:2000] + "\nIs book ka pura summary do, trading ke liye kya seekha, sab yaad rakho.")
         if j:
             book_save(m.document.file_name, j, txt)
             yaad_save("BOOK PARHI: " + m.document.file_name + " - " + j[:1000])
             bot.reply_to(m, j)
+        else:
+            bot.reply_to(m, "PDF parh li, lekin summary nahi bana, dobara bhejo.")
     except Exception as e:
-        j = mind(URDU_SYSTEM, "USER KA SAWAL: PDF error: " + str(e))
-        if j:
-            bot.reply_to(m, j)
+        print("PDF FAIL: " + str(e), flush=True)
+        bot.reply_to(m, "PDF me masla aaya: " + str(e) + " - Dobara bhejo.")
 
 @bot.message_handler(func=lambda m: True)
 def har_baat(m):
@@ -502,26 +549,72 @@ def har_baat(m):
     text = m.text
     low = " " + text.lower() + " "
     mem, chat, yaad, books = get_full_memory()
+
+    # 0. BOOK DHOONDO - KHUD INTERNET SE
+    if has(low, ["book dhoondo", "book dhundo", "book chahiye", "kitab dhoondo", "book parho", "book read"]):
+        bot.reply_to(m, "Han, book dhoond rahi hu internet se, thora wait karo...")
+        # Book ka naam nikalo
+        book_name = text.replace("book dhoondo", "").replace("book dhundo", "").replace("book chahiye", "").replace("kitab dhoondo", "").replace("book parho", "").strip()
+        if not book_name:
+            book_name = text
+        info, pdf_text = book_dhoondo(book_name)
+        j = mind(URDU_SYSTEM, "USER KA SAWAL: " + text + "\nBook ka naam: " + book_name + "\nInternet se mili info:\n" + info[:5000] + "\nPDF se mila text:\n" + pdf_text[:8000] + "\nMemory:\n" + mem[:2000] + "\nIs book ka pura summary do, trading ke liye kya hai, sab yaad rakho. Ye mat bolo ke me nahi kar sakti.")
+        if j:
+            book_save(book_name, j, pdf_text + info)
+            yaad_save("BOOK DHOONDI: " + book_name + " - " + j[:1000])
+            bot.reply_to(m, j)
+        save_chat(chat, text, j)
+        return
+
+    # 1. LINK / WEBSITE - REAL ME KHOLO
+    is_website = "http" in low or has(low, ["website", "link", "google"])
+    if is_website:
+        bot.reply_to(m, "Han, link khol rahi hu, parh ke yaad kar rahi hu...")
+        net = net_search(text)
+        web = website_parho(text)
+        # Agar link me PDF hai to PDF bhi parho
+        pdf_text = ""
+        if ".pdf" in low:
+            urls = re.findall(r"https?://[^\s]+", text)
+            if urls:
+                pdf_text = pdf_url_se_parho(urls[0])
+        j = mind(URDU_SYSTEM, "USER KA SAWAL: " + text + "\nWebsite se parha:\n" + web[:8000] + "\nPDF se:\n" + pdf_text[:5000] + "\nNet:\n" + net[:3000] + "\nMemory:\n" + mem[:2000] + "\nIs website ka pura summary do, jo cheez hai usko yaad rakho. Ye mat bolo ke me nahi khol sakti.")
+        if j:
+            yaad_save("WEBSITE PARHI: " + text + " - " + j[:1000])
+            bot.reply_to(m, j)
+        save_chat(chat, text, j)
+        return
+
     is_price = has(low, ["price", "rate", "kitne ka"])
     is_trade = has(low, ["trade", "signal", "entry"])
     is_data = has(low, ["data"]) and has(low, ["download", "save", "chahiye", "nikalo"])
     is_observe = has(low, ["observe", "seekho", "study", "analysis"])
-    is_website = "http" in low or has(low, ["website", "link", "google"])
     is_yaad = has(low, ["yaad karo", "yaad rakho"])
     is_pair = has(low, ["gold", "btc", "bitcoin", "eth", "sol", "forex", "eurusd", "gbpusd", "sona", "crypto"])
     is_memory_test = has(low, ["yaad hai", "pehla msg", "pehla message", "pehli baat", "kya bola tha"])
+    is_pdf_q = has(low, ["pdf", "read"])
+
     if is_memory_test:
         j = mind(URDU_SYSTEM, "USER KA SAWAL: " + text + "\nMemory:\n" + mem[:8000] + "\nMemory se sahi jawab do.")
         if j:
             bot.reply_to(m, j)
         save_chat(chat, text, j)
         return
-    if not is_price and not is_trade and not is_data and not is_observe and not is_website and not is_yaad and not is_pair:
+
+    if is_pdf_q and not is_price and not is_trade and not is_data and not is_observe and not is_pair:
+        j = mind(URDU_SYSTEM, "USER KA SAWAL: " + text + "\nMemory:\n" + mem[:3000] + "\nBolo han me PDF parh sakti hu, PDF bhejo, me parh ke yaad rakhungi. Ye mat bolo ke nahi parh sakti.")
+        if j:
+            bot.reply_to(m, j)
+        save_chat(chat, text, j)
+        return
+
+    if not is_price and not is_trade and not is_data and not is_observe and not is_yaad and not is_pair:
         j = mind(URDU_SYSTEM, "USER KA SAWAL: " + text + "\nMemory:\n" + mem[:6000] + "\nIsi sawal ka seedha jawab do, topic mat badlo.")
         if j:
             bot.reply_to(m, j)
         save_chat(chat, text, j)
         return
+
     if is_price and len(text.split()) <= 8:
         live = live_market(text)
         j = mind(URDU_SYSTEM, "USER KA SAWAL: " + text + "\nLive:\n" + live + "\nSirf exact current price do.")
@@ -529,6 +622,7 @@ def har_baat(m):
             bot.reply_to(m, j)
         save_chat(chat, text, j)
         return
+
     if is_data:
         total_min, label, candle = parse_request(text)
         coin, _, _ = pair_nikalo(text)
@@ -549,6 +643,7 @@ def har_baat(m):
                 pass
         save_chat(chat, text, j)
         return
+
     if is_observe or is_trade:
         analysis, calc = full_analysis(text)
         live = live_market(text)
@@ -563,13 +658,14 @@ def har_baat(m):
                 with open(fname) as ff:
                     rows = list(csv.reader(ff))
                     data_text = str(rows[1:10]) + "\n...\n" + str(rows[-30:])
-        prompt = "USER KA SAWAL: " + text + "\nANALYSIS:\n" + analysis + "\nCALC: " + calc + "\nLive:\n" + live + "\nData: " + data_text + " " + info + "\nNet:\n" + net[:4000] + "\nMemory:\n" + mem[:3000] + "\nIsi sawal ka jawab do. Trade mangi hai to Entry, SL, TP, Reason do."
+        prompt = "USER KA SAWAL: " + text + "\nANALYSIS:\n" + analysis + "\nCALC: " + calc + "\nLive:\n" + live + "\nData: " + data_text + " " + info + "\nNet:\n" + net[:4000] + "\nMemory - Books jo parhi hain, unse trading seekho:\n" + mem[:4000] + "\nIsi sawal ka jawab do. Trade mangi hai to Entry, SL, TP, Reason do. Books se jo seekha hai usko bhi use karo."
         j = mind(URDU_SYSTEM, prompt)
         if j:
-            yaad_save(text + " - OBSERVE/TRADE: " + j[:1000])
+            yaad_save(text + " - TRADE: " + j[:1000])
             bot.reply_to(m, j)
         save_chat(chat, text, j)
         return
+
     if has(low, ["nazar rakho", "nazar rakh"]):
         watch = load("watch.json", [])
         watch.append({"pair": text, "owner": m.chat.id, "date": datetime.datetime.now().isoformat()})
@@ -578,20 +674,14 @@ def har_baat(m):
         if j:
             bot.reply_to(m, j)
         return
+
     if has(low, ["nazar hata", "nazar mat rakho"]):
         save("watch.json", [])
         j = mind(URDU_SYSTEM, "USER KA SAWAL: " + text)
         if j:
             bot.reply_to(m, j)
         return
-    if is_website:
-        net = net_search(text)
-        web = website_parho(text)
-        j = mind(URDU_SYSTEM, "USER KA SAWAL: " + text + "\nNet:\n" + net + "\nWebsite:\n" + web + "\nMemory:\n" + mem[:2000])
-        if j:
-            bot.reply_to(m, j)
-        save_chat(chat, text, j)
-        return
+
     if is_yaad:
         yaad_save(text)
         j = mind(URDU_SYSTEM, "USER KA SAWAL: " + text + "\nBolo main khud yaad rakhungi 10 saal tak.")
@@ -599,6 +689,7 @@ def har_baat(m):
             bot.reply_to(m, j)
         save_chat(chat, text, j)
         return
+
     if is_pair or is_price:
         live = live_market(text)
         net = net_search(text)
@@ -607,6 +698,7 @@ def har_baat(m):
             bot.reply_to(m, j)
         save_chat(chat, text, j)
         return
+
     j = mind(URDU_SYSTEM, "USER KA SAWAL: " + text + "\nMemory:\n" + mem[:6000])
     if j:
         bot.reply_to(m, j)
